@@ -1,0 +1,31 @@
+name: hetu
+
+services:
+  mysql:
+    image: docker.1ms.run/library/mysql:9.2.0
+    container_name: hetu-mysql
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+      - ./logs/mysql:/var/log/mysql
+  labelu:
+    # image: labelu:latest
+    build:
+      context: ../labelU
+      dockerfile: Dockerfile
+    container_name: labelu
+    restart: unless-stopped
+    env_file:
+      - .env
+    links:
+      - mysql
+    depends_on:
+      - mysql
+    ports:
+      - "8000:8000"  
+    volumes:
+      - ./data/labelu/:/root/.local/share/labelu/
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

@@ -1,0 +1,4 @@
+compose/data
+compose/logs
+venv
+*.pyc
