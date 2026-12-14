@@ -6,4 +6,9 @@
 
 # LabelU
 当前使用的是1.5.8分支[GitHub](https://github.com/opendatalab/labelU)
+
+# labelU-Kit
+当前使用的分支为 v5.12.0
+[labelU-Kit](https://github.com/opendatalab/labelU-Kit)
+
 # Yolo 当前

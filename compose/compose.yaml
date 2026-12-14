@@ -5,6 +5,8 @@ services:
     image: docker.1ms.run/library/mysql:9.2.0
     container_name: hetu-mysql
     restart: unless-stopped
+    ports:
+      - "13306:3306"
     env_file:
       - .env
     volumes:
@@ -29,3 +31,30 @@ services:
       - ./data/labelu/:/root/.local/share/labelu/
     extra_hosts:
       - "host.docker.internal:host-gateway"
+  
+  # sam3:
+  #   build:
+  #     context: ../labelU/model_server/sam3
+  #     dockerfile: Dockerfile
+  #   container_name: sam3
+  #   restart: unless-stopped
+  #   env_file:
+  #     - .env
+  #   ports:
+  #     - "5000:5000"
+
+  labelu-frontend:
+    build:
+      context: ../labelU-Kit
+      dockerfile: Dockerfile
+    container_name: labelu-frontend
+    restart: unless-stopped
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d/
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./logs/nginx:/var/log/nginx/
+    depends_on:
+      - labelu
+    ports:
+      - "8080:80"
