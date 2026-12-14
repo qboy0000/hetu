@@ -7,6 +7,7 @@ from labelu.internal.adapter.routers import sample
 from labelu.internal.adapter.routers import attachment
 from labelu.internal.adapter.routers import pre_annotation
 from labelu.internal.adapter.routers import datasource
+from labelu.internal.adapter.routers import yolo_model
 
 
 def add_router(app: FastAPI):
@@ -16,3 +17,4 @@ def add_router(app: FastAPI):
     app.include_router(sample.router, prefix=settings.API_V1_STR)
     app.include_router(pre_annotation.router, prefix=settings.API_V1_STR)
     app.include_router(datasource.router, prefix=settings.API_V1_STR)
+    app.include_router(yolo_model.router, prefix=settings.API_V1_STR)

@@ -73,6 +73,10 @@ tags_metadata = [
         "name": "samples",
         "description": "Task sample management.",
     },
+    {
+        "name": "yolo-models",
+        "description": "Global YOLO model library (upload/list/download/delete).",
+    },
 ]
 
 @asynccontextmanager

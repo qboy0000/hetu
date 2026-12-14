@@ -134,6 +134,27 @@ class ErrorCode(Enum):
         TASK_INIT_CODE + 6006,
         "No unannotated samples found for batch auto-label",
     )
+    # yolo model library error code
+    CODE_57000_YOLO_MODEL_NOT_FOUND = (
+        TASK_INIT_CODE + 7000,
+        "YOLO model not found",
+    )
+    CODE_57001_YOLO_MODEL_INVALID_FORMAT = (
+        TASK_INIT_CODE + 7001,
+        "Unsupported YOLO model format",
+    )
+    CODE_57002_YOLO_MODEL_TOO_LARGE = (
+        TASK_INIT_CODE + 7002,
+        "YOLO model file is too large",
+    )
+    CODE_57003_YOLO_MODEL_UPLOAD_ERROR = (
+        TASK_INIT_CODE + 7003,
+        "Upload YOLO model error, save file failure",
+    )
+    CODE_57004_YOLO_MODEL_ALREADY_EXISTS = (
+        TASK_INIT_CODE + 7004,
+        "YOLO model already exists",
+    )
     CODE_61000_NO_DATA = (
         EXPORT_INIT_CODE + 1000,
         "No data",

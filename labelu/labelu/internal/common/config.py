@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     UPLOAD_FILE_MAX_SIZE: int = 200_000_000  # ~200MB
     THUMBNAIL_HEIGH_PIXEL: int = 120
     STORAGE_BACKEND: str = "local"
+    # Global YOLO model library. Weight files are much larger than images, so
+    # they get their own size cap and storage prefix.
+    YOLO_MODEL_DIR: str = "models/yolo"
+    YOLO_MODEL_MAX_SIZE: int = 2_000_000_000  # ~2GB
+    YOLO_MODEL_FORMATS: str = ".pt,.onnx,.pth,.engine"
 
     S3_ENDPOINT: str = ""
     S3_REGION: str = ""
