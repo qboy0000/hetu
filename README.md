@@ -1,3 +1,8 @@
+<div align="center">
+<article style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
+    <p align="center"><img width="300" src="https://raw.githubusercontent.com/qboy0000/hetu/refs/heads/main/hetu.svg" /></p>
+    <h1 style="width: 100%; text-align: center;"></h1>
+</article>
 
 基于opendatalab的 labelU 的标注功能，补充对 yolo的训练功能实现，以及一体化的 compose.yaml
 
