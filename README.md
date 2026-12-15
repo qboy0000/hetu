@@ -21,3 +21,7 @@ docker compose build
 docker compose up -d
 ```
 浏览器打开`http://localhost:8080`
+
+# License
+本项目为基于 [labelU](https://github.com/opendatalab/labelU) 与 [labelU-Kit](https://github.com/opendatalab/labelU-Kit) 的衍生作品，沿用其 **Apache License 2.0** 授权，完整条款见根目录 [LICENSE](./LICENSE)。
+上游版权归 OpenMMLab 所有（Copyright 2018-2023 OpenMMLab），原 LICENSE 分别保留在 `labelu/LICENSE` 与 `labelU-Kit/LICENSE`，修改/新增部分以本文件为准。
