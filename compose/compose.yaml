@@ -25,8 +25,8 @@ services:
       - mysql
     depends_on:
       - mysql
-    ports:
-      - "8000:8000"  
+    # ports:
+    #   - "8000:8000"  
     volumes:
       - ./data/labelu/:/root/.local/share/labelu/
     extra_hosts:

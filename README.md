@@ -14,7 +14,10 @@
 # 运行
 ## 前提
 需要部署 `docker`，如何安装使用，请参考互联网，容器 Docker的镜像源此处使用的[毫秒镜像](https://docker.1ms.run/)，可自行修改
-## 
+## docker 
 ```
-
+cd compose 
+docker compose build
+docker compose up -d
 ```
+浏览器打开`http://localhost:8080`
