@@ -7,8 +7,9 @@ export const PRODUCT_NAME = 'hetu';
 export const PRODUCT_ZH_NAME = '河图';
 
 const BrandIcon = styled(Logo)`
-  width: 40px;
+  width: 32px;
   height: 32px;
+  flex-shrink: 0;
 `;
 
 const BrandName = styled.span`

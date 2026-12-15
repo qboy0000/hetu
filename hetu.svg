@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="512" height="512" role="img" aria-label="河图 Hetu App 图标">
+<title>河图 Hetu App 图标</title>
+<desc>青色圆角底，中心为河图方位点阵与训练连线，四方位点构成方界。</desc>
+
+<rect width="120" height="120" rx="26" fill="#0FA3B1"/>
+<circle cx="60" cy="60" r="36" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.65"/>
+<path d="M60 24 L96 60 L60 96 L24 60 Z" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+<line x1="60" y1="60" x2="60" y2="24" stroke="#FFFFFF" stroke-width="1.5"/>
+<line x1="60" y1="60" x2="96" y2="60" stroke="#FFFFFF" stroke-width="1.5"/>
+<line x1="60" y1="60" x2="60" y2="96" stroke="#FFFFFF" stroke-width="1.5"/>
+<line x1="60" y1="60" x2="24" y2="60" stroke="#FFFFFF" stroke-width="1.5"/>
+<rect x="54" y="54" width="12" height="12" fill="#FFFFFF"/>
+<circle cx="51" cy="24" r="4" fill="#FFFFFF"/>
+<circle cx="69" cy="24" r="4" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="96" cy="51" r="4" fill="#FFFFFF"/>
+<circle cx="96" cy="69" r="4" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="51" cy="96" r="4" fill="#FFFFFF"/>
+<circle cx="69" cy="96" r="4" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="24" cy="51" r="4" fill="#FFFFFF"/>
+<circle cx="24" cy="69" r="4" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+</svg>

@@ -1,11 +1,21 @@
-<svg width="54" height="44" viewBox="0 0 54 44" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path fill-rule="evenodd" clip-rule="evenodd" d="M8.15527 15.1087C8.15527 12.7773 9.44021 10.6358 11.4973 9.53868L24.1226 2.80517C25.9793 1.81494 28.2073 1.81494 30.0639 2.80517L42.6893 9.53868C44.7463 10.6358 46.0313 12.7773 46.0313 15.1087V28.8913C46.0313 31.2227 44.7463 33.3642 42.6893 34.4613L30.0639 41.1948C28.2073 42.1851 25.9793 42.1851 24.1226 41.1948L11.4973 34.4613C9.44021 33.3642 8.15527 31.2227 8.15527 28.8913V15.1087Z" fill="url(#paint0_linear_2111_40809)"/>
-<path d="M32.5641 4.138L17.122 12.5768C15.0964 13.6837 13.8365 15.808 13.8365 18.1163V24.0295C13.8365 26.2489 15.0659 28.2856 17.0297 29.3196C19.0203 30.3678 21.4117 28.9243 21.4117 26.6746V22.1787C21.4117 19.848 22.696 17.7069 24.7522 16.6095L40.3456 8.28756L42.6584 9.52175L27.2206 17.9642C25.1959 19.0714 23.9368 21.1951 23.9368 23.5027V27.6557C23.9368 31.4141 19.9369 33.8215 16.6158 32.0621C13.3523 30.3332 11.3114 26.9424 11.3114 23.2493V16.7921C11.3114 14.4608 12.5964 12.3192 14.6534 11.2221L30.2494 2.90424L32.5641 4.138Z" fill="white"/>
-<defs>
-<linearGradient id="paint0_linear_2111_40809" x1="13.1786" y1="5.87332" x2="41.7598" y2="38.4385" gradientUnits="userSpaceOnUse">
-<stop stop-color="#3A7CFF"/>
-<stop offset="0.510353" stop-color="#0D3CDE"/>
-<stop offset="1" stop-color="#5E36FD"/>
-</linearGradient>
-</defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="512" height="512" role="img" aria-label="河图 Hetu App 图标">
+<title>河图 Hetu App 图标</title>
+<desc>青色圆角底，中心为河图方位点阵与训练连线，四方位点构成方界。</desc>
+
+<rect width="120" height="120" rx="26" fill="#0FA3B1"/>
+<circle cx="60" cy="60" r="36" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.65"/>
+<path d="M60 24 L96 60 L60 96 L24 60 Z" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+<line x1="60" y1="60" x2="60" y2="24" stroke="#FFFFFF" stroke-width="1.5"/>
+<line x1="60" y1="60" x2="96" y2="60" stroke="#FFFFFF" stroke-width="1.5"/>
+<line x1="60" y1="60" x2="60" y2="96" stroke="#FFFFFF" stroke-width="1.5"/>
+<line x1="60" y1="60" x2="24" y2="60" stroke="#FFFFFF" stroke-width="1.5"/>
+<rect x="54" y="54" width="12" height="12" fill="#FFFFFF"/>
+<circle cx="51" cy="24" r="4" fill="#FFFFFF"/>
+<circle cx="69" cy="24" r="4" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="96" cy="51" r="4" fill="#FFFFFF"/>
+<circle cx="96" cy="69" r="4" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="51" cy="96" r="4" fill="#FFFFFF"/>
+<circle cx="69" cy="96" r="4" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="24" cy="51" r="4" fill="#FFFFFF"/>
+<circle cx="24" cy="69" r="4" fill="none" stroke="#FFFFFF" stroke-width="2"/>
 </svg>
