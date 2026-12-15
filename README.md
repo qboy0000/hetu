@@ -5,29 +5,36 @@
 </article>
 </div>
 
-基于opendatalab的 labelU 的标注功能，补充对 yolo的训练功能实现，以及一体化的 compose.yaml
+基于 opendatalab 的 labelU 标注功能，补充对 YOLO 的训练功能实现，以及一体化的 compose.yaml。
 
-> 注：此名词也是由 AI 帮忙取的。源自《周易·系辞》"河出图，洛出书，圣人则之"
+> 注：此名词由 AI 帮忙取，源自《周易·系辞》"河出图，洛出书，圣人则之"。
 > 开发过程基本采用 vibe coding，虽然我是一个程序员，但也不采用非遗编程了。
 
-# LabelU
-当前使用的是1.5.8分支[LabelU](https://github.com/opendatalab/labelU)
+## LabelU
 
-# labelU-Kit
-当前使用的分支为 v5.12.0
-[labelU-Kit](https://github.com/opendatalab/labelU-Kit)
+当前使用 1.5.8 分支：[LabelU](https://github.com/opendatalab/labelU)
 
-# 运行
-## 前提
-需要部署 `docker`，如何安装使用，请参考互联网，容器 Docker的镜像源此处使用的[毫秒镜像](https://docker.1ms.run/)，可自行修改
-## docker 
-```
-cd compose 
+## labelU-Kit
+
+当前使用 v5.12.0 分支：[labelU-Kit](https://github.com/opendatalab/labelU-Kit)
+
+## 运行
+
+### 前提
+
+需要部署 `docker`，如何安装使用请参考互联网。容器镜像源此处使用的是[毫秒镜像](https://docker.1ms.run/)，可自行修改。
+
+### Docker
+
+```bash
+cd compose
 docker compose build
 docker compose up -d
 ```
-浏览器打开`http://localhost:8080`
 
-# License
+浏览器打开 `http://localhost:8080`。
+
+## License
+
 本项目为基于 [labelU](https://github.com/opendatalab/labelU) 与 [labelU-Kit](https://github.com/opendatalab/labelU-Kit) 的衍生作品，沿用其 **Apache License 2.0** 授权，完整条款见根目录 [LICENSE](./LICENSE)。
 上游版权归 OpenMMLab 所有（Copyright 2018-2023 OpenMMLab），原 LICENSE 分别保留在 `labelu/LICENSE` 与 `labelU-Kit/LICENSE`，修改/新增部分以本文件为准。
