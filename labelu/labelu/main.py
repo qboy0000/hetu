@@ -89,14 +89,14 @@ async def lifespan(app):
 
 app = FastAPI(
     lifespan=lifespan,
-    title="labelU",
+    title="hetu",
     description=description,
     version=labelu_version,
     terms_of_service="",
     contact={
-        "name": "labelu",
-        "url": "http://labelu.example.com/contact/",
-        "email": "labelu@example.com",
+        "name": "hetu",
+        "url": "http://hetu.example.com/contact/",
+        "email": "hetu@example.com",
     },
     license_info={
         "name": "Apache 2.0",

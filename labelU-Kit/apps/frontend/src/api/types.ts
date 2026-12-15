@@ -961,3 +961,41 @@ export interface ImportS3SamplesCommand {
   prefix?: string;
   extension?: string;
 }
+
+// ── YOLO Model Library ──────────────────────────────────────────────
+
+export interface YoloModelResponse {
+  id?: number | null;
+  name?: string | null;
+  filename?: string | null;
+  format?: string | null;
+  /** File size in bytes */
+  size?: number | null;
+  description?: string | null;
+  url?: string | null;
+  /** local or s3 */
+  storage_backend?: string | null;
+  created_by?: number | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface ListYoloModelsParams {
+  page?: number;
+  size?: number;
+}
+
+export interface YoloModelListResponse {
+  meta_data?: MetaData;
+  data: YoloModelResponse[];
+}
+
+export interface OkRespYoloModelResponse {
+  data: YoloModelResponse;
+}
+
+/** Partial update; omitted fields are left unchanged, description supports Markdown. */
+export interface UpdateYoloModelCommand {
+  name?: string | null;
+  description?: string | null;
+}

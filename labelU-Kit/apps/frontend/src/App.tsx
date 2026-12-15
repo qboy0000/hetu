@@ -14,11 +14,12 @@ import GlobalStyle from './styles/GlobalStyle';
 const App: React.FC = () => {
   const { i18n } = useTranslation();
   const locale = useMemo(() => {
-    if (['zh', 'zh_CN', 'zh-CN', 'zh-TW', 'zh-HK'].includes(i18n.language)) {
-      return 'zh-CN';
+    // 只有明确为英文时才用 en-US，其余（含未检测到语言）一律按中文处理
+    if (['en', 'en-US', 'en_US'].includes(i18n.language || '')) {
+      return 'en-US';
     }
 
-    return 'en-US';
+    return 'zh-CN';
   }, [i18n.language]);
   const getAntdLocale = () => {
     if (locale === 'zh-CN') {

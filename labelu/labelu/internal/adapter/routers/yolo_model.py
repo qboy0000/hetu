@@ -9,7 +9,7 @@ from labelu.internal.common import db as db_module
 from labelu.internal.common.security import security
 from labelu.internal.domain.models.user import User
 from labelu.internal.dependencies.user import get_current_user
-from labelu.internal.application.command.yolo_model import UploadYoloModelCommand
+from labelu.internal.application.command.yolo_model import UpdateYoloModelCommand, UploadYoloModelCommand
 from labelu.internal.application.response.base import CommonDataResp, MetaData, OkResp, OkRespWithMeta
 from labelu.internal.application.response.yolo_model import YoloModelResponse
 from labelu.internal.application.service import yolo_model as service
@@ -69,6 +69,23 @@ async def get(
     current_user: User = Depends(get_current_user),
 ):
     data = service.get(db=db, model_id=model_id)
+    return OkResp[YoloModelResponse](data=data)
+
+
+@router.patch(
+    "/{model_id}",
+    response_model=OkResp[YoloModelResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def update(
+    model_id: int,
+    cmd: UpdateYoloModelCommand,
+    authorization: HTTPAuthorizationCredentials = Security(security),
+    db: Session = Depends(db_module.get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Update model name/description (Markdown). Only the uploader may edit it."""
+    data = service.update(db=db, model_id=model_id, cmd=cmd, current_user=current_user)
     return OkResp[YoloModelResponse](data=data)
 
 

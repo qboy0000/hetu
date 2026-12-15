@@ -9,8 +9,9 @@ import aiofiles
 from fastapi import status
 from loguru import logger
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
-from labelu.internal.application.command.yolo_model import UploadYoloModelCommand
+from labelu.internal.application.command.yolo_model import UpdateYoloModelCommand, UploadYoloModelCommand
 from labelu.internal.application.response.yolo_model import YoloModelResponse
 from labelu.internal.adapter.persistence import crud_yolo_model
 from labelu.internal.application.service.access import assert_owner
@@ -183,6 +184,31 @@ async def list_all(
 
 def get(db: Session, model_id: int) -> YoloModelResponse:
     return _to_response(_get_model_or_404(db=db, model_id=model_id))
+
+
+def update(
+    db: Session, model_id: int, cmd: UpdateYoloModelCommand, current_user: User
+) -> YoloModelResponse:
+    """Update metadata of a model. Only the uploader may edit it."""
+    model = _get_model_or_404(db=db, model_id=model_id)
+    assert_owner(model, current_user)
+
+    with begin_transaction(db):
+        # An explicit null clears the description; a blank name is ignored
+        # because the column is NOT NULL.
+        if cmd.name is not None and cmd.name.strip():
+            model.name = cmd.name.strip()
+        if "description" in cmd.model_fields_set:
+            model.description = cmd.description
+            if cmd.description is None:
+                # SQLAlchemy does not emit an UPDATE for a None assignment
+                flag_modified(model, "description")
+        model.updated_by = current_user.id
+        db.flush()
+        db.refresh(model)
+
+    logger.info("YOLO model updated: id={}, by={}", model.id, current_user.id)
+    return _to_response(model)
 
 
 async def download(db: Session, model_id: int) -> dict:

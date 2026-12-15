@@ -11,6 +11,10 @@ i18n
   .init({
     resources,
     fallbackLng: 'zh-CN',
+    // 默认中文：只认用户显式选择（URL / cookie / localStorage），不跟随浏览器语言
+    detection: {
+      order: ['querystring', 'cookie', 'localStorage'],
+    },
     interpolation: {
       escapeValue: false,
     },

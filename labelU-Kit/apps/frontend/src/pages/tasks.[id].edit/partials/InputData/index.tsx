@@ -172,7 +172,7 @@ const InputData = () => {
             const json = JSON.parse(content);
 
             if (!Array.isArray(json)) {
-              throw new Error(t('mustBeLabelUJson') as string);
+              throw new Error(t('mustBeHetuJson') as string);
             }
 
             for (let i = 0; i < json.length; i += 1) {

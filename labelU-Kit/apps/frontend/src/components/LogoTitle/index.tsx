@@ -2,7 +2,7 @@ import styled from 'styled-components';
 import { useTranslation } from '@labelu/i18n';
 import { FlexLayout } from '@labelu/components-react';
 
-import { ReactComponent as Logo } from '@/assets/svg/LOGO.svg';
+import BrandLogo from '../BrandLogo';
 
 const Description = styled.span`
   text-align: center;
@@ -13,10 +13,10 @@ const LogoTitle = () => {
   const { t } = useTranslation();
   return (
     <FlexLayout flex="column" items="center" gap="1rem">
-      <Logo />
+      <BrandLogo />
       <Description>
-        <div>{t('labelUDescription')}</div>
-        <div>{t('labelUKeywords')}</div>
+        <div>{t('hetuDescription')}</div>
+        <div>{t('hetuKeywords')}</div>
       </Description>
     </FlexLayout>
   );

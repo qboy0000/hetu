@@ -117,7 +117,7 @@ const TaskList = () => {
       </FlexLayout.Content>
       <Footer flex="row" items="flex-between" justify="space-between">
         <AppVersion>
-          <Popover content={versionInfo}>labelu@{labeluVersion}</Popover>
+          <Popover content={versionInfo}>hetu@{labeluVersion}</Popover>
         </AppVersion>
         {meta_data && searchParams && meta_data?.total > finalPageSize && (
           <Pagination

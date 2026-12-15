@@ -11,6 +11,7 @@ import Samples from '@/pages/tasks.[id]';
 import TaskSamplesFinished from '@/pages/tasks.[id].samples.finished';
 import Page404 from '@/pages/404';
 import DataSources from '@/pages/datasources';
+import YoloModels from '@/pages/yoloModels';
 import MainLayout from '@/layouts/MainLayoutWithNavigation';
 
 import type { TaskLoaderResult } from './loaders/task.loader';
@@ -64,6 +65,22 @@ const routes: RouteObject[] = [
           {
             index: true,
             element: <DataSources />,
+          },
+        ],
+      },
+      {
+        path: 'models',
+        element: <MainLayout />,
+        errorElement: <Page404 />,
+        handle: {
+          crumb: () => {
+            return i18n.t('modelLibrary');
+          },
+        },
+        children: [
+          {
+            index: true,
+            element: <YoloModels />,
           },
         ],
       },
