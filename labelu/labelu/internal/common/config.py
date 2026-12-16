@@ -34,6 +34,24 @@ class Settings(BaseSettings):
     YOLO_MODEL_MAX_SIZE: int = 2_000_000_000  # ~2GB
     YOLO_MODEL_FORMATS: str = ".pt,.onnx,.pth,.engine"
 
+    # Model training. Training itself runs in a separate HTTP service (see
+    # model_server/yolo_train); labelu only builds the dataset, submits the job
+    # and polls its progress.
+    YOLO_TRAIN_ENABLED: bool = False
+    YOLO_TRAIN_ENDPOINT: str = ""  # e.g. http://yolo-train:8080
+    YOLO_TRAIN_POLL_SECONDS: float = 2.0
+    YOLO_TRAIN_TIMEOUT_SECONDS: int = 300
+    # Uploading a dataset or fetching weights moves much more data than a
+    # status call, so those requests get a longer timeout.
+    YOLO_TRAIN_TRANSFER_TIMEOUT_SECONDS: int = 1800
+    YOLO_TRAIN_VAL_RATIO: float = 0.2
+    YOLO_TRAIN_MIN_SAMPLES: int = 2
+    YOLO_TRAIN_HISTORY_LIMIT: int = 2000
+    # Start a training job by itself when a task becomes FINISHED, i.e. when its
+    # last sample is annotated or skipped. The job uses the default parameters
+    # of CreateTrainJobCommand (yolo11n, 50 epochs, ...).
+    YOLO_TRAIN_AUTO_ON_FINISH_ENABLED: bool = False
+
     S3_ENDPOINT: str = ""
     S3_REGION: str = ""
     S3_BUCKET: str = ""

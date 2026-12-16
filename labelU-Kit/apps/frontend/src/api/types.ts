@@ -999,3 +999,72 @@ export interface UpdateYoloModelCommand {
   name?: string | null;
   description?: string | null;
 }
+
+export type TrainJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+
+export type TrainTaskMode = 'detect' | 'segment';
+
+/** Request to train a YOLO model on the completed samples of a task. */
+export interface CreateTrainJobCommand {
+  /** Defaults to the task name. */
+  name?: string | null;
+  /** Library model to start from; must be a .pt file. Omit for official pretrained weights. */
+  base_model_id?: number | null;
+  /** Base model name, e.g. yolo11n, yolov8s */
+  model?: string;
+  epochs?: number;
+  imgsz?: number;
+  batch?: number;
+  /** Torch device such as "cpu" or "0"; omit to let the training service choose. */
+  device?: string | null;
+  /** Early stopping patience, 0 disables. */
+  patience?: number;
+  /** Share of samples held out for validation. */
+  val_ratio?: number | null;
+}
+
+export interface TrainJobResponse {
+  id: number;
+  task_id: number;
+  /** Name of the task; only filled in by the cross-task listing. */
+  task_name?: string | null;
+  name: string;
+  base_model_id: number | null;
+  task_mode: TrainTaskMode;
+  status: TrainJobStatus;
+  /** Hyper-parameters sent to the training service. */
+  params?: Record<string, unknown>;
+  /** Class names in class-id order. */
+  classes?: string[];
+  sample_count: number;
+  train_count: number;
+  val_count: number;
+  epoch: number;
+  total_epochs: number;
+  /** 0-100 */
+  progress: number;
+  /** Latest metrics reported by the training service. */
+  metrics?: Record<string, number | null>;
+  history?: Record<string, number | null>[];
+  log_tail?: string | null;
+  /** Local time when the training service started training. */
+  started_at?: string | null;
+  /** Local time when the job reached a terminal state. */
+  finished_at?: string | null;
+  /** Seconds between started_at and finished_at (or now, while still running). */
+  elapsed_seconds?: number | null;
+  /** Library model created from the trained weights. */
+  output_model_id: number | null;
+  error_message?: string | null;
+  created_by?: number | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface OkRespTrainJobResponse {
+  data: TrainJobResponse;
+}
+
+export interface OkRespListTrainJobResponse {
+  data: TrainJobResponse[];
+}

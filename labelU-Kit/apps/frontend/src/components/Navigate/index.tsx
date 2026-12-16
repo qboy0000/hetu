@@ -2,6 +2,7 @@ import Icon, {
   DatabaseOutlined,
   ExperimentOutlined,
   PoweroffOutlined,
+  RocketOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons';
 import { FlexLayout } from '@labelu/components-react';
@@ -95,6 +96,11 @@ const Homepage = () => {
         <Link to="/models">
           <Button type="link" icon={<ExperimentOutlined />} style={{ color: 'rgba(0, 0, 0, 0.85)' }}>
             {t('modelLibrary')}
+          </Button>
+        </Link>
+        <Link to="/trainings">
+          <Button type="link" icon={<RocketOutlined />} style={{ color: 'rgba(0, 0, 0, 0.85)' }}>
+            {t('modelTraining')}
           </Button>
         </Link>
         <LanguageSwitcher />

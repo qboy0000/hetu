@@ -155,6 +155,47 @@ class ErrorCode(Enum):
         TASK_INIT_CODE + 7004,
         "YOLO model already exists",
     )
+    # model training error code
+    CODE_58000_TRAIN_DISABLED = (
+        TASK_INIT_CODE + 8000,
+        "Model training is disabled",
+    )
+    CODE_58001_TRAIN_NOT_CONFIGURED = (
+        TASK_INIT_CODE + 8001,
+        "Training service is not configured",
+    )
+    CODE_58002_TRAIN_UNSUPPORTED_MEDIA = (
+        TASK_INIT_CODE + 8002,
+        "Model training only supports image tasks",
+    )
+    CODE_58003_TRAIN_NO_CLASSES = (
+        TASK_INIT_CODE + 8003,
+        "Task has no rectTool or polygonTool classes configured",
+    )
+    CODE_58004_TRAIN_NO_SAMPLES = (
+        TASK_INIT_CODE + 8004,
+        "No completed samples with usable annotations to train on",
+    )
+    CODE_58005_TRAIN_JOB_NOT_FOUND = (
+        TASK_INIT_CODE + 8005,
+        "Training job not found",
+    )
+    CODE_58006_TRAIN_JOB_RUNNING = (
+        TASK_INIT_CODE + 8006,
+        "A training job is already running for this task",
+    )
+    CODE_58007_TRAIN_SERVICE_ERROR = (
+        TASK_INIT_CODE + 8007,
+        "Training service request failed",
+    )
+    CODE_58008_TRAIN_JOB_NOT_CANCELLABLE = (
+        TASK_INIT_CODE + 8008,
+        "Training job is already finished",
+    )
+    CODE_58009_TRAIN_BASE_MODEL_INVALID = (
+        TASK_INIT_CODE + 8009,
+        "Base model must be a .pt weight file",
+    )
     CODE_61000_NO_DATA = (
         EXPORT_INIT_CODE + 1000,
         "No data",

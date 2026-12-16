@@ -39,6 +39,7 @@ from labelu.internal.application.response.base import UserResp
 from labelu.internal.application.response.base import CommonDataResp
 from labelu.internal.application.response.sample import CreateSampleResponse
 from labelu.internal.application.response.sample import SampleResponse
+from labelu.internal.application.service import train_job as train_job_service
 from labelu.internal.application.service.attachment import build_attachment_response
 from labelu.internal.clients.ws import sampleConnectionManager
 from labelu.internal.common.websocket import Message, MessageType
@@ -362,6 +363,7 @@ async def patch(
 
     with begin_transaction(db):
         # update task status
+        just_finished = False
         if task.status != TaskStatus.FINISHED.value:
             statics = crud_sample.statics(
                 db=db, task_ids=[task_id]
@@ -373,13 +375,19 @@ async def patch(
             ):
                 task_obj_in[Task.status.key] = TaskStatus.FINISHED.value
             if task.status != task_obj_in[Task.status.key]:
+                just_finished = task_obj_in[Task.status.key] == TaskStatus.FINISHED.value
                 crud_task.update(db=db, db_obj=task, obj_in=task_obj_in)
         # updaters
         if current_user not in sample.updaters:
             sample.updaters.append(current_user)
         # update task sample result
         updated_sample = crud_sample.update(db=db, db_obj=sample, obj_in=sample_obj_in)
-    
+
+    # The task has just been fully annotated: start training if that is enabled.
+    # It runs in the background and never fails the save above.
+    if just_finished:
+        train_job_service.auto_start_on_finish(db=db, task_id=task_id, current_user=current_user)
+
     # tell other clients in the same sample page to refresh data
     await sampleConnectionManager.send_message(
         client_id=f"task_{task_id}",

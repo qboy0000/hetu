@@ -14,6 +14,7 @@ from labelu.internal.common.logger import init_logging
 from labelu.internal.common.db import init_tables
 from labelu.internal.common.config import settings
 from labelu.internal.common.error_code import add_exception_handler
+from labelu.internal.application.service.train_job import recover_jobs
 from labelu.alembic_labelu.run_migrate import run_db_migrations
 from labelu.scripts.migrate_to_mysql import migrate_to_mysql
 
@@ -77,6 +78,10 @@ tags_metadata = [
         "name": "yolo-models",
         "description": "Global YOLO model library (upload/list/download/delete).",
     },
+    {
+        "name": "yolo-train",
+        "description": "Train YOLO models on the annotated samples of a task.",
+    },
 ]
 
 @asynccontextmanager
@@ -84,6 +89,9 @@ async def lifespan(app):
     if settings.need_migration_to_mysql:
         logger.info("Migrating database to MySQL")
         migrate_to_mysql()
+    # Follow up on training jobs that were still running when the process last stopped.
+    if settings.YOLO_TRAIN_ENABLED and settings.YOLO_TRAIN_ENDPOINT:
+        recover_jobs()
     yield
 
 

@@ -36,6 +36,16 @@ def list_all(db: Session, page: int = 0, size: int = 100) -> Tuple[List[YoloMode
     return items, total
 
 
+def latest_pt(db: Session) -> Optional[YoloModel]:
+    """The most recently uploaded PyTorch weights, the only kind training can start from."""
+    return (
+        db.query(YoloModel)
+        .filter(YoloModel.format == ".pt", YoloModel.deleted_at.is_(None))
+        .order_by(YoloModel.id.desc())
+        .first()
+    )
+
+
 def soft_delete(db: Session, db_obj: YoloModel) -> YoloModel:
     db_obj.deleted_at = datetime.now()
     db.flush()

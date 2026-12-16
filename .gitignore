@@ -3,3 +3,4 @@ compose/logs
 venv
 *.pyc
 .workbuddy
+labelu/model_server/yolo_train/wheels

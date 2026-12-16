@@ -58,3 +58,24 @@ services:
       - labelu
     ports:
       - "8080:80"
+
+  # YOLO 训练服务。默认使用 CPU 版 torch；使用 NVIDIA GPU 时，
+  # 在 build 下增加 args，并取消 deploy 段的注释。
+  yolo-train:
+    build:
+      context: ../labelU/model_server/yolo_train
+      dockerfile: Dockerfile
+      # args:
+      #   TORCH_INDEX_URL: https://download.pytorch.org/whl/cu124
+    container_name: hetu-yolo-train
+    restart: unless-stopped
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+    volumes:
+      - ./data/yolo-train:/data
+    # labelu 通过服务名访问训练服务：YOLO_TRAIN_ENDPOINT=http://yolo-train:8080

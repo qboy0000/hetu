@@ -23,6 +23,7 @@ import useMe from '@/hooks/useMe';
 import type { TaskStatusProps } from './components/Statistical';
 import Statistical, { TaskStatus as TaskStatusComponent } from './components/Statistical';
 import GoToEditTask from './components/GoToEditTask';
+import TrainDrawer from './components/TrainDrawer';
 import type { TaskSampleUser } from '../../hooks/useSampleWs';
 
 const HeaderWrapper = styled(FlexLayout.Header)`
@@ -59,6 +60,7 @@ const Samples = () => {
     Object.keys(task?.config).length > 0;
   const [enterRowId, setEnterRowId] = useState<any>(undefined);
   const [selectedSampleIds, setSelectedSampleIds] = useState<any>([]);
+  const [trainDrawerOpen, setTrainDrawerOpen] = useState(false);
 
   // Batch auto-label state
   const [batchProgress, setBatchProgress] = useState<{
@@ -519,6 +521,11 @@ const Samples = () => {
                   {t('batchAutoLabel')}
                 </Button>
               )}
+              {task?.media_type === MediaType.IMAGE && (
+                <Button type="link" onClick={() => setTrainDrawerOpen(true)}>
+                  {t('modelTraining')}
+                </Button>
+              )}
               {batchProgress && (
                 <Progress
                   percent={Math.round((batchProgress.processed / batchProgress.total) * 100)}
@@ -550,6 +557,12 @@ const Samples = () => {
           </FlexLayout>
         </FlexLayout>
       </FlexLayout.Content>
+      <TrainDrawer
+        open={trainDrawerOpen}
+        taskId={+taskId!}
+        taskName={task?.name}
+        onClose={() => setTrainDrawerOpen(false)}
+      />
     </FlexLayout>
   );
 };

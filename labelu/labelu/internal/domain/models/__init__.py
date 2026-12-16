@@ -8,3 +8,4 @@ from .task_sample_updater import TaskSampleUpdater
 from .pre_annotation import TaskPreAnnotation
 from .export_job import ExportJob
 from .yolo_model import YoloModel
+from .train_job import TrainJob

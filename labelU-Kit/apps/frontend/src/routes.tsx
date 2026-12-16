@@ -12,6 +12,7 @@ import TaskSamplesFinished from '@/pages/tasks.[id].samples.finished';
 import Page404 from '@/pages/404';
 import DataSources from '@/pages/datasources';
 import YoloModels from '@/pages/yoloModels';
+import Trainings from '@/pages/trainings';
 import MainLayout from '@/layouts/MainLayoutWithNavigation';
 
 import type { TaskLoaderResult } from './loaders/task.loader';
@@ -81,6 +82,22 @@ const routes: RouteObject[] = [
           {
             index: true,
             element: <YoloModels />,
+          },
+        ],
+      },
+      {
+        path: 'trainings',
+        element: <MainLayout />,
+        errorElement: <Page404 />,
+        handle: {
+          crumb: () => {
+            return i18n.t('modelTraining');
+          },
+        },
+        children: [
+          {
+            index: true,
+            element: <Trainings />,
           },
         ],
       },
