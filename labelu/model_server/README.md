@@ -162,3 +162,7 @@ AI_MODEL_NAME=florence-2-base     # 或 grounding-dino-tiny+sam-vit-base / sam3
 ## 自定义模型
 
 如果要接入其他模型，只需实现上述 API 协议即可。LabelU 后端通过 HTTP POST 调用模型服务，不感知具体模型实现。
+
+## YOLO 训练服务
+
+`yolo_train/` 是用于模型训练的服务，和上面的自动标注服务相互独立：它接收任务导出的 YOLO 数据集，训练后交回权重。部署方式、接口说明见 [yolo_train/README.md](yolo_train/README.md)。

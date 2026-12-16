@@ -32,16 +32,16 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
   
-  # sam3:
-  #   build:
-  #     context: ../labelU/model_server/sam3
-  #     dockerfile: Dockerfile
-  #   container_name: sam3
-  #   restart: unless-stopped
-  #   env_file:
-  #     - .env
-  #   ports:
-  #     - "5000:5000"
+  sam3:
+    build:
+      context: ../labelU/model_server/sam3
+      dockerfile: Dockerfile
+    container_name: sam3
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "5000:5000"
 
   labelu-frontend:
     build:
