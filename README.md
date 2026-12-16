@@ -50,6 +50,8 @@ docker compose up -d
 
 浏览器打开 `http://localhost:8080`。
 
+> 自己打包太慢了，转为交给 cnb 自动打包了。
+
 ## License
 
 本项目为基于 [labelU](https://github.com/opendatalab/labelU) 与 [labelU-Kit](https://github.com/opendatalab/labelU-Kit) 的衍生作品，沿用其 **Apache License 2.0** 授权，完整条款见根目录 [LICENSE](./LICENSE)。

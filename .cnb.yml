@@ -1,0 +1,8 @@
+*:
+  push:
+    - services:
+        - docker
+      stages:
+        # 同名镜像构建&推送
+        - name: Docker build
+          script: /bin/bash build_docker.sh

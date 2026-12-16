@@ -13,10 +13,7 @@ services:
       - ./data/mysql:/var/lib/mysql
       - ./logs/mysql:/var/log/mysql
   labelu:
-    # image: labelu:latest
-    build:
-      context: ../labelU
-      dockerfile: Dockerfile
+    image: docker.cnb.cool/qboy0/hetu/labelu:${TAG:-main}
     container_name: labelu
     restart: unless-stopped
     env_file:
@@ -32,21 +29,17 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
   
-  # sam3:
-  #   build:
-  #     context: ../labelU/model_server/sam3
-  #     dockerfile: Dockerfile
-  #   container_name: sam3
-  #   restart: unless-stopped
-  #   env_file:
-  #     - .env
-  #   ports:
-  #     - "5000:5000"
+  sam3:
+    image: docker.cnb.cool/qboy0/hetu/sam3:${TAG:-main}
+    container_name: sam3
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "5000:5000"
 
   labelu-frontend:
-    build:
-      context: ../labelU-Kit
-      dockerfile: Dockerfile
+    image: docker.cnb.cool/qboy0/hetu/frontend:${TAG:-main}
     container_name: labelu-frontend
     restart: unless-stopped
     volumes:
