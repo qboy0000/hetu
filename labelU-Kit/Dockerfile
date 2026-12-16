@@ -5,7 +5,7 @@
 # ============================================================
 
 # ---------- Stage 1: 构建前端 ----------
-FROM  docker.1ms.run/library/node:22.24.0-alpine3.24 AS builder
+FROM  node:22.24.0-alpine3.24 AS builder
 
 # 显式使用国内源：构建不依赖宿主机 .npmrc 是否被正确 COPY 进镜像
 RUN corepack enable && corepack prepare pnpm@9 --activate && \
@@ -22,7 +22,7 @@ RUN pnpm install --no-frozen-lockfile && \
     pnpm build:frontend
 
 # ---------- Stage 2: nginx 托管静态文件 ----------
-FROM docker.1ms.run/library/nginx:1.27-alpine
+FROM nginx:1.27-alpine
 
 COPY --from=builder /app/apps/frontend/dist /usr/share/nginx/html
 # COPY ./nginx/nginx.conf /etc/nginx/conf.d/default.conf

@@ -22,7 +22,23 @@
 
 ### 前提
 
-需要部署 `docker`，如何安装使用请参考互联网。容器镜像源此处使用的是[毫秒镜像](https://docker.1ms.run/)，可自行修改。
+需要部署 `docker`，如何安装使用请参考互联网。容器镜像源此处使用的是以下配置。
+```
+sudo mkdir -p /etc/docker
+sudo tee /etc/docker/daemon.json >/dev/null <<'EOF'
+{
+  "registry-mirrors": [
+    "https://docker.m.daocloud.io",
+    "https://docker.xuanyuan.me",
+    "https://dockerproxy.net",
+    "https://hub.rat.dev",
+    "https://docker.1ms.run"
+  ]
+}
+EOF
+sudo systemctl daemon-reload && sudo systemctl restart docker
+docker info | grep -A6 "Registry Mirrors"
+```
 
 ### Docker
 
