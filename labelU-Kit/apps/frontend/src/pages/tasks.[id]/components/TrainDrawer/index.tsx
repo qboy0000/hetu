@@ -170,8 +170,8 @@ const TrainDrawer = ({ open, taskId, taskName, onClose }: TrainDrawerProps) => {
   });
 
   const baseModelsQuery = useQuery({
-    queryKey: yoloModelKey.list({ page: 0, page_size: 200 }),
-    queryFn: () => getYoloModels({ page: 0, size: 200 }),
+    queryKey: yoloModelKey.list({ page: 1, size: 200 }),
+    queryFn: () => getYoloModels({ page: 1, size: 200 }),
     enabled: open,
   });
   // Training can only start from PyTorch checkpoints, so they are the only

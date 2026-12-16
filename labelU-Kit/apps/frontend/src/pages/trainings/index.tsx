@@ -63,7 +63,7 @@ const Trainings = () => {
   const logRef = useRef<HTMLPreElement>(null);
 
   const jobsQuery = useQuery({
-    queryKey: trainJobKey.all(),
+    queryKey: trainJobKey.all,
     queryFn: listAllTrainJobs,
     // Poll the list only while some job is queued or running.
     refetchInterval: (query) =>
@@ -106,7 +106,7 @@ const Trainings = () => {
   }, [job?.id, job?.log_tail]);
 
   const invalidate = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: trainJobKey.all() });
+    queryClient.invalidateQueries({ queryKey: trainJobKey.all });
     queryClient.invalidateQueries({ queryKey: trainJobKey.details() });
   }, [queryClient]);
 

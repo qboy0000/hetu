@@ -255,7 +255,13 @@ const YoloModels = () => {
         onSubmit={handleUpdate}
         loading={updateMutation.isPending}
       />
-      <ModelDetailDrawer open={!!detailModel} model={detailModel} onClose={() => setDetailModel(null)} />
+      <ModelDetailDrawer
+        open={!!detailModel}
+        model={detailModel}
+        onClose={() => setDetailModel(null)}
+        onEdit={detailModel && isOwner(detailModel) ? (model) => handleEdit(model) : undefined}
+        onDelete={detailModel && isOwner(detailModel) ? (model) => handleDelete(model.id!) : undefined}
+      />
     </Wrapper>
   );
 };

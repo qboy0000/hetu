@@ -962,7 +962,7 @@ export interface ImportS3SamplesCommand {
   extension?: string;
 }
 
-// ── YOLO Model Library ──────────────────────────────────────────────
+// ── YOLO Model Management ──────────────────────────────────────────
 
 export interface YoloModelResponse {
   id?: number | null;
