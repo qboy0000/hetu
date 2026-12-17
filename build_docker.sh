@@ -9,6 +9,6 @@ pushd labelU-Kit
 docker buildx build --platform linux/amd64,linux/arm64 --push -t docker.cnb.cool/qboy0/hetu/frontend:$VERSION .
 popd
 
-pushd labelU/model_server/yolo_train
-docker buildx build --platform linux/amd64,linux/arm64 --push -t docker.cnb.cool/qboy0/hetu/yolo-train:$VERSION .
+pushd labelU/model_server/sam3
+docker buildx build --platform linux/amd64,linux/arm64 --push -t docker.cnb.cool/qboy0/hetu/sam3:$VERSION .
 popd

@@ -10,19 +10,19 @@ LabelU 自动标注功能的参考模型服务实现。提供三套方案，均�
 | 开放词汇 | 支持 | 支持 | 支持（400万+概念） |
 | 检测 (rectTool) | 一般 | 很好 | 很好 |
 | 分割 (polygonTool) | 支持 | 精度高 | 精度最高 |
-| 最低显存 | ~4GB (base) | ~4GB (tiny + vitt) | ~8GB |
-| CPU 可用 | 可以（较慢） | 不推荐 | 不支持 |
+| 最低显存 | ~4GB (base) | ~4GB (tiny + vitt) | ~8GB（GPU 模式） |
+| CPU 可用 | 可以（较慢） | 不推荐 | 可以（很慢，建议降分辨率） |
 | 模型大小 | ~500MB | ~900MB | ~1.7GB (848M params) |
 | 部署复杂度 | 低 | 中 | 中 |
 | Python 要求 | 3.8+ | 3.8+ | **3.12+** |
 | PyTorch 要求 | 2.1+ | 2.1+ | **2.7+** |
-| CUDA 要求 | 可选 | 推荐 | **12.6+（必须）** |
-| GPU 算力要求 | 无限制 | 无限制 | **SM 80+（Ampere/Ada）** |
+| CUDA 要求 | 可选 | 推荐 | 可选（GPU 模式需 12.6+） |
+| GPU 算力要求 | 无限制 | 无限制 | GPU 模式建议 SM 80+（Ampere/Ada） |
 
 **推荐**：
 - 有 4090/A100 等高端 GPU → **SAM 3**（质量最好，单模型最简单）
 - 有中端 GPU（如 1660/2060） → **GroundingDINO + SAM ViT-B**
-- 只有 CPU 或显存紧张 → **Florence-2**
+- 只有 CPU → 优先 **Florence-2**；追求分割质量时也可用 **SAM 3 CPU 模式**，但单张图可能需要数分钟
 
 ## 快速启动
 
@@ -47,15 +47,24 @@ python server.py --device cuda --port 5000 --no-sam
 
 ### SAM 3
 
+默认自动选择设备：有 CUDA GPU 就用 GPU，没有就用 CPU。也可以用 `--device cpu/cuda` 强制指定。
+
 ```bash
-# 需要 Python 3.12+, CUDA 12.6+
 conda create -n sam3 python=3.12
 conda activate sam3
-pip install torch==2.10.0 torchvision --index-url https://download.pytorch.org/whl/cu128
+
+# CPU 版 torch（无 NVIDIA GPU 时使用）
+pip install 'torch>=2.7.0' 'torchvision>=0.22.0' --index-url https://download.pytorch.org/whl/cpu
+
+# GPU 版 torch（CUDA 12.8 示例）
+# pip install 'torch>=2.7.0' torchvision --index-url https://download.pytorch.org/whl/cu128
 
 cd model_server/sam3
+tar -xf sam3-src.tar.gz                           # 解出 ./sam3-src
 pip install -r requirements.txt
-python server.py --device cuda --port 5000
+
+python server.py --port 5000                      # 自动选择 GPU/CPU
+python server.py --device cpu --resolution 504    # CPU 降分辨率，速度更快
 ```
 
 ### Docker
@@ -71,10 +80,14 @@ cd model_server/grounding_dino_sam
 docker build -t labelu-dino-sam .
 docker run --gpus all -p 5000:5000 labelu-dino-sam python server.py --device cuda
 
-# SAM 3 (GPU, CUDA 12.6+)
+# SAM 3（默认 CPU 版 torch，任何机器可跑）
 cd model_server/sam3
 docker build -t labelu-sam3 .
-docker run --gpus all -p 5000:5000 labelu-sam3
+docker run -p 5000:5000 labelu-sam3
+
+# SAM 3（GPU 版 torch，需要 NVIDIA 显卡和 nvidia-container-toolkit）
+docker build --build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cu128 -t labelu-sam3-gpu .
+docker run --gpus all -p 5000:5000 labelu-sam3-gpu
 ```
 
 ## 配置 LabelU 连接

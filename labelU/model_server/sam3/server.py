@@ -10,16 +10,17 @@ Implements the LabelU auto-label model API protocol:
 
 Quick start:
   pip install -r requirements.txt
-  python server.py                        # default: 0.0.0.0:5000
-  python server.py --port 5001 --device cuda
+  python server.py                        # auto: GPU if available, else CPU
+  python server.py --port 5001 --device cpu --resolution 504
 """
 
 from __future__ import annotations
 
 import argparse
 import io
-import time
 import logging
+import os
+import time
 from typing import Any
 
 import cv2
@@ -42,6 +43,16 @@ sam3_processor = None
 device = "cpu"
 
 MODEL_NAME = "sam3"
+
+
+def _resolve_device(requested: str) -> str:
+    """auto -> CUDA when available, otherwise CPU; honor explicit choices."""
+    requested = requested.lower()
+    if requested == "auto":
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    if requested == "cuda" and not torch.cuda.is_available():
+        raise SystemExit("已指定 --device cuda，但当前环境没有可用的 CUDA GPU；请使用 auto 或 cpu")
+    return requested
 
 
 # -- request / response schemas ----------------------------------------------
@@ -193,17 +204,36 @@ def main():
     parser = argparse.ArgumentParser(description="LabelU SAM 3 Model Server")
     parser.add_argument("--port", type=int, default=5000)
     parser.add_argument("--host", type=str, default="0.0.0.0")
-    parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument(
+        "--device",
+        type=str,
+        default=os.getenv("SAM3_DEVICE", "auto"),
+        choices=("auto", "cpu", "cuda"),
+        help="auto: CUDA when available, otherwise CPU (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--resolution",
+        type=int,
+        default=1008,
+        help="processor input resolution; lower it (e.g. 504) to speed up CPU inference",
+    )
     args = parser.parse_args()
 
-    device = args.device
+    if args.resolution <= 0:
+        raise SystemExit("--resolution must be a positive integer")
+
+    device = _resolve_device(args.device)
+    if device == "cpu":
+        logger.warning("SAM 3 在 CPU 上推理较慢，可用 --resolution 504 降低分辨率")
+    else:
+        logger.info("Using GPU: %s", torch.cuda.get_device_name(0))
 
     from sam3.model_builder import build_sam3_image_model
     from sam3.model.sam3_image_processor import Sam3Processor
 
     logger.info("Loading SAM 3 on %s ...", device)
-    sam3_model = build_sam3_image_model()
-    sam3_processor = Sam3Processor(sam3_model)
+    sam3_model = build_sam3_image_model(device=device)
+    sam3_processor = Sam3Processor(sam3_model, device=device, resolution=args.resolution)
     MODEL_NAME = "sam3"
     logger.info("SAM 3 loaded.")
 

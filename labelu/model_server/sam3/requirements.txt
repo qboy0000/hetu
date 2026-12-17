@@ -1,6 +1,12 @@
-torch>=2.7.0
-torchvision
-sam3 @ file:///app/sam3-src
+# sam3 imports pkg_resources, which setuptools removed in version 81.
+setuptools<81
+# sam3 imports these without declaring them as dependencies.
+einops
+pycocotools
+psutil
+# torch / torchvision 由 Dockerfile 按 TORCH_INDEX_URL 安装（默认 CPU 版）。
+# 本地运行请先按 README 安装匹配的 torch。
+sam3 @ file:./sam3-src
 fastapi>=0.100.0
 uvicorn>=0.19.0
 httpx>=0.27.0
