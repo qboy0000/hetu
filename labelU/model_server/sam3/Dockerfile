@@ -25,10 +25,13 @@ WORKDIR /app
 
 COPY requirements.txt .
 COPY sam3-src.tar.gz ./
-RUN pip install --no-cache-dir 'torch>=2.7.0' 'torchvision>=0.22.0' \
+COPY sam3-cpu-compat.patch ./
+RUN pip install --no-cache-dir 'torch==2.7.1' 'torchvision==0.22.1' \
         --index-url "${TORCH_INDEX_URL}" && \
     tar -xf sam3-src.tar.gz && rm sam3-src.tar.gz && \
-    pip install --no-cache-dir -r requirements.txt
+    cd sam3-src && git apply ../sam3-cpu-compat.patch && cd .. && \
+    pip install --no-cache-dir -r requirements.txt && \
+    python -c "from sam3.model_builder import build_sam3_image_model, _create_position_encoding; from sam3.model.sam3_image_processor import Sam3Processor; _create_position_encoding(precompute_resolution=1008)"
 COPY server.py .
 
 EXPOSE 5000
