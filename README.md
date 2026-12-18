@@ -50,7 +50,7 @@ docker compose up -d
 
 浏览器打开 `http://localhost:8080`。
 
-> 自己打包太慢了，转为交给 cnb 自动打包了。
+> 自己打包太慢了，转为交给 github 的 workflows 进行 自动打包。
 
 ## License
 

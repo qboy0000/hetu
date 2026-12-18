@@ -18,7 +18,7 @@ services:
       hetu-net:
         ipv4_address: 172.16.200.10
   labelu:
-    image: docker.cnb.cool/qboy0/hetu/labelu:${TAG:-main}
+    image: ghcr.io/qboy0000/hetu/labelu:${TAG:-main}
     container_name: labelu
     restart: unless-stopped
     env_file:
@@ -41,7 +41,7 @@ services:
   # 默认镜像装的是 CPU 版 torch；GPU 机器请换用 CUDA 版镜像，并取消下方 deploy 注释
   # （需先安装 nvidia-container-toolkit）。可用 .env 中的 SAM3_DEVICE=cpu/cuda 强制指定。
   sam3:
-    image: docker.cnb.cool/qboy0/hetu/sam3:${TAG:-main}
+    image: ghcr.io/qboy0000/hetu/sam3:${TAG:-main}
     container_name: sam3
     restart: unless-stopped
     env_file:
@@ -63,7 +63,7 @@ services:
         ipv4_address: 172.16.200.14
 
   labelu-frontend:
-    image: docker.cnb.cool/qboy0/hetu/frontend:${TAG:-main}
+    image: ghcr.io/qboy0000/hetu/frontend:${TAG:-main}
     container_name: labelu-frontend
     restart: unless-stopped
     volumes:
@@ -84,7 +84,7 @@ services:
   # YOLO 训练服务。默认使用 CPU 版 torch；使用 NVIDIA GPU 时，
   # 在 build 下增加 args，并取消 deploy 段的注释。
   yolo-train:
-    image: docker.cnb.cool/qboy0/hetu/yolo-train:${TAG:-main}
+    image: ghcr.io/qboy0000/hetu/yolo-train:${TAG:-main}
     container_name: yolo-train
     restart: unless-stopped
     # deploy:
