@@ -42,6 +42,7 @@ repository = "https://github.com/opendatalab/labelU"
 
 [project.scripts]
 labelu = "labelu.main:cli"
+create_user="labelu.create_user:main"
 
 [dependency-groups]
 dev = [
