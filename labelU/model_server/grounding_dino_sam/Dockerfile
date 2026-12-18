@@ -1,10 +1,14 @@
 FROM python:3.11-slim
 
+# CPU wheels by default: PyPI's torch bundles multi-GB CUDA libraries.
+ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu
+
 RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir 'torch>=2.1.0' --index-url "${TORCH_INDEX_URL}" \
+    && pip install --no-cache-dir -r requirements.txt
 
 COPY server.py .
 

@@ -25,6 +25,10 @@ jobs:
             context: ./labelU/model_server/sam3
           - name: yolo-train
             context: ./labelU/model_server/yolo_train
+          - name: florence2
+            context: ./labelU/model_server/florence2
+          - name: grounding-dino-sam
+            context: ./labelU/model_server/grounding_dino_sam
 
     steps:
       # sam3-src.tar.gz 走 Git LFS，必须开启 lfs 才能拿到真实文件
