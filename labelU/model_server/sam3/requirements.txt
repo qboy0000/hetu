@@ -1,15 +1,6 @@
-# sam3 imports pkg_resources, which setuptools removed in version 81.
-setuptools<81
-# sam3 imports these without declaring them as dependencies.
-einops
-pycocotools
-psutil
-# Match the Triton version used by torch 2.7.1.
-triton==3.3.1
-# torch / torchvision 由 Dockerfile 按 TORCH_INDEX_URL 安装（默认 CPU 版）。
-# 固定为 2.7.1 / 0.22.1：SAM 3 使用 torch.jit.script，新版 torch 已移除该接口。
-# 本地运行请先按 README 安装匹配的 torch。
-sam3 @ file:./sam3-src
+torch>=2.7.0
+torchvision
+sam3 @ git+https://github.com/facebookresearch/sam3.git
 fastapi>=0.100.0
 uvicorn>=0.19.0
 httpx>=0.27.0
