@@ -54,10 +54,11 @@ conda create -n sam3 python=3.12
 conda activate sam3
 
 # CPU 版 torch（无 NVIDIA GPU 时使用）
-pip install 'torch>=2.7.0' 'torchvision>=0.22.0' --index-url https://download.pytorch.org/whl/cpu
+# 固定版本：SAM 3 使用 torch.jit.script，新版 torch 已移除该接口。
+pip install 'torch==2.7.1' 'torchvision==0.22.1' --index-url https://download.pytorch.org/whl/cpu
 
 # GPU 版 torch（CUDA 12.8 示例）
-# pip install 'torch>=2.7.0' torchvision --index-url https://download.pytorch.org/whl/cu128
+# pip install 'torch==2.7.1' 'torchvision==0.22.1' --index-url https://download.pytorch.org/whl/cu128
 
 cd model_server/sam3
 tar -xf sam3-src.tar.gz                           # 解出 ./sam3-src

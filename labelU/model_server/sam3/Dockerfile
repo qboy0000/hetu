@@ -25,7 +25,7 @@ WORKDIR /app
 
 COPY requirements.txt .
 COPY sam3-src.tar.gz ./
-RUN pip install --no-cache-dir 'torch>=2.7.0' 'torchvision>=0.22.0' \
+RUN pip install --no-cache-dir 'torch==2.7.1' 'torchvision==0.22.1' \
         --index-url "${TORCH_INDEX_URL}" && \
     tar -xf sam3-src.tar.gz && rm sam3-src.tar.gz && \
     pip install --no-cache-dir -r requirements.txt

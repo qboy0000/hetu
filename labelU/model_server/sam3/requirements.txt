@@ -5,6 +5,7 @@ einops
 pycocotools
 psutil
 # torch / torchvision 由 Dockerfile 按 TORCH_INDEX_URL 安装（默认 CPU 版）。
+# 固定为 2.7.1 / 0.22.1：SAM 3 使用 torch.jit.script，新版 torch 已移除该接口。
 # 本地运行请先按 README 安装匹配的 torch。
 sam3 @ file:./sam3-src
 fastapi>=0.100.0
