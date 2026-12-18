@@ -7,6 +7,7 @@ import type {
   YoloModelListResponse,
   OkRespYoloModelResponse,
   OkRespCommonDataResp,
+  OkRespModelValidationResponse,
 } from '../types';
 
 export async function getYoloModels({ page, ...params }: ListYoloModelsParams): Promise<YoloModelListResponse> {
@@ -79,4 +80,21 @@ export async function downloadYoloModel(modelId: number, filename: string): Prom
   a.click();
   document.body.removeChild(a);
   window.URL.revokeObjectURL(url);
+}
+
+
+/** Run a library model on one image and return its detections. */
+export async function validateYoloModel(
+  modelId: number,
+  file: File,
+  conf: number,
+): Promise<OkRespModelValidationResponse> {
+  const data = new FormData();
+  data.append('image', file);
+  data.append('conf', String(conf));
+
+  return await request.post(`/v1/models/${modelId}/predict`, data, {
+    // Weights have to be read and loaded by the inference service first.
+    timeout: 0,
+  });
 }

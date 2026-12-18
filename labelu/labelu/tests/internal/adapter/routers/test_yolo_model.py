@@ -120,3 +120,139 @@ class TestYoloModelRouter:
     def test_requires_auth(self, client: TestClient) -> None:
         r = client.get(f"{settings.API_V1_STR}/models")
         assert r.status_code in (401, 403)
+
+
+class FakeValidationClient:
+    """Stand-in for httpx.AsyncClient used by the validation service."""
+    status_code = 200
+    payload = {
+        "model": "weights.pt",
+        "width": 640,
+        "height": 480,
+        "conf": 0.3,
+        "task": "detect",
+        "elapsed_ms": 42,
+        "detections": [
+            {
+                "class_id": 0,
+                "label": "car",
+                "confidence": 0.91,
+                "bbox": [10.0, 20.0, 100.0, 200.0],
+                "polygon": None,
+            }
+        ],
+    }
+    calls = []
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return False
+
+    async def post(self, url, files=None, data=None):
+        type(self).calls.append((url, files, data))
+        return FakeResponse(type(self).status_code, type(self).payload)
+
+
+class FakeResponse:
+    def __init__(self, status_code, payload):
+        self.status_code = status_code
+        self.text = "validation failed"
+        self._payload = payload
+
+    def json(self):
+        return self._payload
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            import httpx
+            raise httpx.HTTPStatusError("error", request=None, response=None)
+
+
+class TestModelValidation:
+    def _enable(self, monkeypatch):
+        from labelu.internal.application.service import model_validation as service
+
+        monkeypatch.setattr(settings, "YOLO_TRAIN_ENABLED", True)
+        monkeypatch.setattr(settings, "YOLO_TRAIN_ENDPOINT", "http://validate.local")
+        monkeypatch.setattr(service, "_weights", lambda model: b"fake-weights")
+        monkeypatch.setattr(service.httpx, "AsyncClient", FakeValidationClient)
+        FakeValidationClient.calls = []
+        FakeValidationClient.status_code = 200
+        return service
+
+    @staticmethod
+    def _image(client, headers, model_id, filename="photo.jpg"):
+        return client.post(
+            f"{settings.API_V1_STR}/models/{model_id}/predict",
+            headers=headers,
+            files={"image": (filename, io.BytesIO(b"fake-image"), "image/jpeg")},
+            data={"conf": "0.3"},
+        )
+
+    def test_predict_returns_detections(self, client, testuser_token_headers, monkeypatch) -> None:
+        self._enable(monkeypatch)
+        model_id = _upload(client, testuser_token_headers, name="validator").json()["data"]["id"]
+
+        r = self._image(client, testuser_token_headers, model_id)
+
+        assert r.status_code == 200
+        data = r.json()["data"]
+        assert data["model"] == "validator"
+        assert data["model_id"] == model_id
+        assert data["width"] == 640 and data["height"] == 480
+        assert data["detections"] == [
+            {
+                "class_id": 0,
+                "label": "car",
+                "confidence": 0.91,
+                "bbox": [10.0, 20.0, 100.0, 200.0],
+                "polygon": None,
+            }
+        ]
+        url, files, form = FakeValidationClient.calls[0]
+        assert url == "http://validate.local/predict"
+        assert "image" in files and "weights" in files
+        assert form == {"conf": 0.3}
+
+    def test_predict_rejects_unsupported_weight_format(self, client, testuser_token_headers, monkeypatch) -> None:
+        self._enable(monkeypatch)
+        model_id = _upload(client, testuser_token_headers, filename="best.engine").json()["data"]["id"]
+
+        r = self._image(client, testuser_token_headers, model_id)
+
+        assert r.status_code == 400
+        assert r.json()["err_code"] == 58012
+        assert FakeValidationClient.calls == []
+
+    def test_predict_rejects_non_image_upload(self, client, testuser_token_headers, monkeypatch) -> None:
+        self._enable(monkeypatch)
+        model_id = _upload(client, testuser_token_headers).json()["data"]["id"]
+
+        r = self._image(client, testuser_token_headers, model_id, filename="notes.txt")
+
+        assert r.status_code == 400
+        assert r.json()["err_code"] == 58014
+
+    def test_predict_reports_service_failure(self, client, testuser_token_headers, monkeypatch) -> None:
+        self._enable(monkeypatch)
+        model_id = _upload(client, testuser_token_headers).json()["data"]["id"]
+        FakeValidationClient.status_code = 500
+
+        r = self._image(client, testuser_token_headers, model_id)
+
+        assert r.status_code == 502
+        assert r.json()["err_code"] == 58013
+
+    def test_predict_requires_the_service_to_be_enabled(self, client, testuser_token_headers, monkeypatch) -> None:
+        model_id = _upload(client, testuser_token_headers).json()["data"]["id"]
+        monkeypatch.setattr(settings, "YOLO_TRAIN_ENABLED", False)
+
+        r = self._image(client, testuser_token_headers, model_id)
+
+        assert r.status_code == 400
+        assert r.json()["err_code"] == 58010

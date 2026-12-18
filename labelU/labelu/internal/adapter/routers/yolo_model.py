@@ -11,7 +11,9 @@ from labelu.internal.domain.models.user import User
 from labelu.internal.dependencies.user import get_current_user
 from labelu.internal.application.command.yolo_model import UpdateYoloModelCommand, UploadYoloModelCommand
 from labelu.internal.application.response.base import CommonDataResp, MetaData, OkResp, OkRespWithMeta
+from labelu.internal.application.response.model_validation import ModelValidationResponse
 from labelu.internal.application.response.yolo_model import YoloModelResponse
+from labelu.internal.application.service import model_validation as validation_service
 from labelu.internal.application.service import yolo_model as service
 
 
@@ -87,6 +89,26 @@ async def update(
     """Update model name/description (Markdown). Only the uploader may edit it."""
     data = service.update(db=db, model_id=model_id, cmd=cmd, current_user=current_user)
     return OkResp[YoloModelResponse](data=data)
+
+
+@router.post(
+    "/{model_id}/predict",
+    response_model=OkResp[ModelValidationResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def predict(
+    model_id: int,
+    image: UploadFile = File(...),
+    conf: float = Form(0.25, ge=0.0, le=1.0),
+    authorization: HTTPAuthorizationCredentials = Security(security),
+    db: Session = Depends(db_module.get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Run a library model on one uploaded image and return its detections."""
+    data = await validation_service.predict(
+        db=db, model_id=model_id, image=image, conf=conf, current_user=current_user
+    )
+    return OkResp[ModelValidationResponse](data=data)
 
 
 @router.get(

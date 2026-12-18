@@ -7,9 +7,11 @@ import type {
   LoginCommand,
   OkRespLoginResponse,
   OkRespLogoutResponse,
-  OkRespSignupResponse,
   OkRespUserInfo,
-  SignupCommand,
+  CreateUserCommand,
+  ResetPasswordCommand,
+  OkResponse,
+  OkRespCommonDataResp,
   UserResponse,
 } from '../types';
 
@@ -39,14 +41,22 @@ export async function getUsers(params: GetUsersApiV1UsersGetParams): Promise<Lis
   });
 }
 
+export async function createUser(params: CreateUserCommand): Promise<OkResponse<UserResponse>> {
+  return await request.post('/v1/users', params);
+}
+
+export async function deleteUser(userId: number): Promise<OkRespCommonDataResp> {
+  return await request.delete(`/v1/users/${userId}`);
+}
+
+export async function resetPassword(userId: number, params: ResetPasswordCommand): Promise<OkResponse<UserResponse>> {
+  return await request.patch(`/v1/users/${userId}/password`, params);
+}
+
 export async function logout(): Promise<OkRespLogoutResponse> {
   localStorage.removeItem('token');
   localStorage.removeItem('username');
   localStorage.removeItem('userid');
 
   return await request.post('/v1/users/logout');
-}
-
-export async function signUp(params: SignupCommand): Promise<OkRespSignupResponse> {
-  return await request.post('/v1/users/signup', params);
 }

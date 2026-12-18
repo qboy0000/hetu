@@ -29,6 +29,18 @@ export interface UserResponse {
   username?: string;
 }
 
+export interface CreateUserCommand {
+  /** Username (email) */
+  username: string;
+  /** Password */
+  password: string;
+}
+
+export interface ResetPasswordCommand {
+  /** New password */
+  password: string;
+}
+
 export interface PreAnnotationFileResponse extends AttachmentResponse {
   sample_names: string[];
 }
@@ -998,6 +1010,31 @@ export interface OkRespYoloModelResponse {
 export interface UpdateYoloModelCommand {
   name?: string | null;
   description?: string | null;
+}
+
+export interface ModelDetection {
+  class_id: number;
+  label: string;
+  confidence: number;
+  /** [x1, y1, x2, y2] in image pixels. */
+  bbox: number[];
+  polygon?: number[][] | null;
+}
+
+/** One-image inference result of a library model. */
+export interface ModelValidationResponse {
+  model_id: number;
+  model: string;
+  width: number;
+  height: number;
+  conf: number;
+  task: string;
+  detections: ModelDetection[];
+  elapsed_ms: number;
+}
+
+export interface OkRespModelValidationResponse {
+  data: ModelValidationResponse;
 }
 
 export type TrainJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';

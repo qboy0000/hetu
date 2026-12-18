@@ -196,6 +196,26 @@ class ErrorCode(Enum):
         TASK_INIT_CODE + 8009,
         "Base model must be a .pt weight file",
     )
+    CODE_58010_VALIDATION_DISABLED = (
+        TASK_INIT_CODE + 8010,
+        "Model validation is disabled",
+    )
+    CODE_58011_VALIDATION_NOT_CONFIGURED = (
+        TASK_INIT_CODE + 8011,
+        "Validation service is not configured",
+    )
+    CODE_58012_VALIDATION_UNSUPPORTED_FORMAT = (
+        TASK_INIT_CODE + 8012,
+        "Model validation only supports .pt and .onnx weights",
+    )
+    CODE_58013_VALIDATION_SERVICE_ERROR = (
+        TASK_INIT_CODE + 8013,
+        "Validation service request failed",
+    )
+    CODE_58014_VALIDATION_INVALID_IMAGE = (
+        TASK_INIT_CODE + 8014,
+        "Invalid image for validation",
+    )
     CODE_61000_NO_DATA = (
         EXPORT_INIT_CODE + 1000,
         "No data",

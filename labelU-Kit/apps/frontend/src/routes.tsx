@@ -3,7 +3,6 @@ import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useEffect } from 'react';
 import { i18n } from '@labelu/i18n';
 
-import Register from '@/pages/register';
 import Tasks from '@/pages/tasks';
 import TaskEdit from '@/pages/tasks.[id].edit';
 import TaskAnnotation from '@/pages/tasks.[id].samples.[id]';
@@ -11,8 +10,10 @@ import Samples from '@/pages/tasks.[id]';
 import TaskSamplesFinished from '@/pages/tasks.[id].samples.finished';
 import Page404 from '@/pages/404';
 import DataSources from '@/pages/datasources';
+import Users from '@/pages/users';
 import YoloModels from '@/pages/yoloModels';
 import Trainings from '@/pages/trainings';
+import ModelValidation from '@/pages/modelValidation';
 import MainLayout from '@/layouts/MainLayoutWithNavigation';
 
 import type { TaskLoaderResult } from './loaders/task.loader';
@@ -20,7 +21,6 @@ import { taskLoader, tasksLoader } from './loaders/task.loader';
 import { rootLoader } from './loaders/root.loader';
 import { sampleLoader } from './loaders/sample.loader';
 import RequireAuth from './components/RequireSSO';
-import { registerLoader } from './loaders/register.loader';
 import { loginLoader } from './loaders/login.loader';
 import LoginPage from './pages/login';
 
@@ -70,6 +70,22 @@ const routes: RouteObject[] = [
         ],
       },
       {
+        path: 'users',
+        element: <MainLayout />,
+        errorElement: <Page404 />,
+        handle: {
+          crumb: () => {
+            return i18n.t('userManagement');
+          },
+        },
+        children: [
+          {
+            index: true,
+            element: <Users />,
+          },
+        ],
+      },
+      {
         path: 'models',
         element: <MainLayout />,
         errorElement: <Page404 />,
@@ -82,6 +98,22 @@ const routes: RouteObject[] = [
           {
             index: true,
             element: <YoloModels />,
+          },
+        ],
+      },
+      {
+        path: 'model-validation',
+        element: <MainLayout />,
+        errorElement: <Page404 />,
+        handle: {
+          crumb: () => {
+            return i18n.t('modelValidation');
+          },
+        },
+        children: [
+          {
+            index: true,
+            element: <ModelValidation />,
           },
         ],
       },
@@ -182,16 +214,6 @@ const routes: RouteObject[] = [
     path: 'login',
     loader: loginLoader,
     element: <LoginPage />,
-  },
-  {
-    path: 'register',
-    loader: registerLoader,
-    element: <Register />,
-    handle: {
-      crumb: () => {
-        return i18n.t('signUp');
-      },
-    },
   },
   {
     path: '*',

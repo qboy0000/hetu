@@ -1,6 +1,5 @@
 import type { FormProps } from 'antd';
 import { Input, Form } from 'antd';
-import { Link } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { FlexLayout } from '@labelu/components-react';
 import { useTranslation } from '@labelu/i18n';
@@ -90,9 +89,8 @@ const LoginPage = () => {
             </Form.Item>
           </FlexLayout>
         </Form>
-        <FlexLayout justify="space-between" items="center">
+        <FlexLayout justify="center" items="center">
           <LanguageSwitcher />
-          <Link to="/register">{t('signUp')}</Link>
         </FlexLayout>
       </FormWrapper>
     </LoginWrapper>

@@ -1,9 +1,11 @@
 import Icon, {
   DatabaseOutlined,
   ExperimentOutlined,
+  FileSearchOutlined,
   PoweroffOutlined,
   RocketOutlined,
   UnorderedListOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
 import { FlexLayout } from '@labelu/components-react';
 import { Button, Divider, Dropdown, Popover, Tag } from 'antd';
@@ -88,6 +90,11 @@ const Homepage = () => {
             {t('taskList')}
           </Button>
         </Link>
+        <Link to="/users">
+          <Button type="link" icon={<UserOutlined />} style={{ color: 'rgba(0, 0, 0, 0.85)' }}>
+            {t('userManagement')}
+          </Button>
+        </Link>
         <Link to="/datasources">
           <Button type="link" icon={<DatabaseOutlined />} style={{ color: 'rgba(0, 0, 0, 0.85)' }}>
             {t('dataSources')}
@@ -96,6 +103,11 @@ const Homepage = () => {
         <Link to="/models">
           <Button type="link" icon={<ExperimentOutlined />} style={{ color: 'rgba(0, 0, 0, 0.85)' }}>
             {t('modelLibrary')}
+          </Button>
+        </Link>
+        <Link to="/model-validation">
+          <Button type="link" icon={<FileSearchOutlined />} style={{ color: 'rgba(0, 0, 0, 0.85)' }}>
+            {t('modelValidation')}
           </Button>
         </Link>
         <Link to="/trainings">

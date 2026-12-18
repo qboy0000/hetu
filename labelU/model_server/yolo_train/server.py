@@ -7,11 +7,13 @@ Jobs run one at a time on a single worker thread because a training occupies
 the whole accelerator; further submissions wait in a queue.
 """
 import argparse
+import hashlib
 import math
 import os
 import queue
 import re
 import shutil
+import tempfile
 import threading
 import time
 import uuid
@@ -24,6 +26,7 @@ from typing import Any, Deque, Dict, Optional
 import uvicorn
 import yaml
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from ultralytics import YOLO
 
@@ -44,6 +47,15 @@ DATA_DIR = Path(os.environ.get("YOLO_TRAIN_DATA_DIR", "/data"))
 WEIGHTS_DIR = Path(os.environ.get("YOLO_TRAIN_WEIGHTS_DIR", "/opt/yolo-weights"))
 MAX_UPLOAD_BYTES = int(os.environ.get("YOLO_TRAIN_MAX_UPLOAD_MB", "20480")) * 1024 * 1024
 LOG_LINES = 200
+# Validation (single-image inference) uploads. Models are cached in memory so
+# picking the same library model again does not reload its weights every time.
+VALIDATION_SUFFIXES = (".pt", ".onnx")
+IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff")
+MAX_IMAGE_BYTES = 20 * 1024 * 1024
+VALIDATION_MODELS_DIR = DATA_DIR / "validation_models"
+VALIDATION_CACHE: Dict[str, Any] = {}
+VALIDATION_LOCK = threading.Lock()
+VALIDATION_CACHE_SIZE = 3
 # Metrics shown in the log line, in this order, when the task reports them.
 HEADLINE_METRICS = ("box_loss", "cls_loss", "seg_loss", "precision", "recall", "map50", "map50_95")
 
@@ -351,6 +363,94 @@ def health() -> Dict[str, Any]:
         "queued_or_running": sum(1 for job in list(JOBS.values()) if job.status in ACTIVE_STATUSES),
         "data_dir": str(DATA_DIR),
     }
+
+
+
+# ── Single-image validation ─────────────────────────────────────────────────
+
+
+def _validation_model(path: Path):
+    """Load (and memoize) a YOLO model; weights are identified by their digest."""
+    key = str(path)
+    with VALIDATION_LOCK:
+        model = VALIDATION_CACHE.get(key)
+        if model is None:
+            model = YOLO(key)
+            if len(VALIDATION_CACHE) >= VALIDATION_CACHE_SIZE:
+                VALIDATION_CACHE.pop(next(iter(VALIDATION_CACHE)))
+            VALIDATION_CACHE[key] = model
+        return model
+
+
+def _run_validation(weights_path: Path, image_path: Path, conf: float) -> Dict[str, Any]:
+    start = time.perf_counter()
+    model = _validation_model(weights_path)
+    results = model.predict(source=str(image_path), conf=conf, verbose=False)
+    result = results[0]
+    height, width = (int(value) for value in result.orig_shape[:2])
+    names = result.names or {}
+    boxes = result.boxes
+    masks = result.masks.xy if result.masks is not None else None
+    detections = []
+    if boxes is not None:
+        for index in range(len(boxes)):
+            class_id = int(boxes.cls[index].item())
+            polygon = None
+            if masks is not None and index < len(masks):
+                polygon = [
+                    [round(float(x), 2), round(float(y), 2)]
+                    for x, y in masks[index].tolist()
+                ]
+            detections.append({
+                "class_id": class_id,
+                "label": str(names.get(class_id, class_id)),
+                "confidence": round(float(boxes.conf[index].item()), 4),
+                "bbox": [round(float(value), 2) for value in boxes.xyxy[index].tolist()],
+                "polygon": polygon,
+            })
+    return {
+        "model": weights_path.name,
+        "width": width,
+        "height": height,
+        "conf": conf,
+        "task": "segment" if masks is not None else "detect",
+        "detections": detections,
+        "elapsed_ms": int((time.perf_counter() - start) * 1000),
+    }
+
+
+@app.post("/predict")
+async def predict(
+    image: UploadFile = File(...),
+    weights: UploadFile = File(...),
+    conf: float = Form(0.25, ge=0.0, le=1.0),
+) -> Dict[str, Any]:
+    """Run a library model on one uploaded image and return its detections."""
+    weights_suffix = Path(weights.filename or "").suffix.lower()
+    image_suffix = Path(image.filename or "").suffix.lower()
+    if weights_suffix not in VALIDATION_SUFFIXES:
+        raise HTTPException(400, detail="validation only supports .pt or .onnx weights")
+    if image_suffix not in IMAGE_SUFFIXES:
+        raise HTTPException(400, detail="unsupported image format")
+
+    image_bytes = await image.read(MAX_IMAGE_BYTES + 1)
+    if len(image_bytes) > MAX_IMAGE_BYTES:
+        raise HTTPException(413, detail="image exceeds the 20MB limit")
+    weights_bytes = await weights.read(MAX_UPLOAD_BYTES + 1)
+    if len(weights_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, detail="weights exceed the size limit")
+
+    VALIDATION_MODELS_DIR.mkdir(parents=True, exist_ok=True)
+    weights_path = VALIDATION_MODELS_DIR / f"{hashlib.sha256(weights_bytes).hexdigest()[:32]}{weights_suffix}"
+    if not weights_path.exists():
+        temp_path = weights_path.with_suffix(weights_suffix + ".tmp")
+        temp_path.write_bytes(weights_bytes)
+        temp_path.replace(weights_path)
+
+    with tempfile.TemporaryDirectory(prefix="validate-") as tmp:
+        image_path = Path(tmp) / f"image{image_suffix}"
+        image_path.write_bytes(image_bytes)
+        return await run_in_threadpool(_run_validation, weights_path, image_path, conf)
 
 
 @app.post("/train", status_code=202)
