@@ -1,0 +1,2 @@
+# Keep this directory tracked: Dockerfile uses COPY wheels* /wheels/,
+# which fails in CI when nothing matches. Real wheels stay gitignored.

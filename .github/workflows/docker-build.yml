@@ -23,6 +23,8 @@ jobs:
             context: ./labelU-Kit
           - name: sam3
             context: ./labelU/model_server/sam3
+          - name: yolo-train
+            context: ./labelU/model_server/yolo_train
 
     steps:
       # sam3-src.tar.gz 走 Git LFS，必须开启 lfs 才能拿到真实文件
