@@ -7,13 +7,13 @@ from the command line. This module connects to the same database as the server
 Running it again with an existing username is safe: it skips instead of failing.
 
 Run from source tree:
-    cd labelu
-    python -m labelu.create_first_user -u admin@example.com -p 'your-pass'
-    python -m labelu.create_first_user            # interactive prompt
+    cd labelU
+    python -m labelu.create_user -u admin@example.com -p 'your-pass'
+    python -m labelu.create_user            # interactive prompt
 
 Run inside the Docker container:
     docker compose exec -e DATABASE_URL='mysql://labelu:labelupass@mysql:3306/labeludb' \\
-        labelu python -m labelu.create_first_user -u admin@example.com -p 'your-pass'
+        labelu python -m labelu.create_user -u admin@example.com -p 'your-pass'
 
 Environment:
     DATABASE_URL   same as the server. Defaults to the server's SQLite path.
@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 from labelu.internal.common.config import settings
 from labelu.internal.common.db import SessionLocal, init_tables, begin_transaction
 from labelu.internal.common.security import get_password_hash
-from labelu.internal.alembic_labelu.run_migrate import run_db_migrations
+from labelu.alembic_labelu.run_migrate import run_db_migrations
 from labelu.internal.adapter.persistence import crud_user
 from labelu.internal.domain.models.user import User
 
