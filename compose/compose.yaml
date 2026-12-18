@@ -42,12 +42,12 @@ services:
   # （需先安装 nvidia-container-toolkit）。可用 .env 中的 SAM3_DEVICE=cpu/cuda 强制指定。
   sam3:
     image: docker.cnb.cool/qboy0/hetu/sam3:${TAG:-main}
-    container_name: hetu-sam3
+    container_name: sam3
     restart: unless-stopped
     env_file:
       - .env
-    ports:
-      - "5001:5000"
+    # ports:
+    #   - "5000:5000"
     # deploy:
     #   resources:
     #     reservations:
@@ -82,7 +82,7 @@ services:
   # 在 build 下增加 args，并取消 deploy 段的注释。
   yolo-train:
     image: docker.cnb.cool/qboy0/hetu/yolo-train:${TAG:-main}
-    container_name: hetu-yolo-train
+    container_name: yolo-train
     restart: unless-stopped
     # deploy:
     #   resources:
