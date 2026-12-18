@@ -62,6 +62,7 @@ pip install 'torch==2.7.1' 'torchvision==0.22.1' --index-url https://download.py
 
 cd model_server/sam3
 tar -xf sam3-src.tar.gz                           # 解出 ./sam3-src
+(cd sam3-src && git apply ../sam3-cpu-compat.patch) # 修复上游 CPU 推理兼容性
 pip install -r requirements.txt
 
 python server.py --port 5000                      # 自动选择 GPU/CPU

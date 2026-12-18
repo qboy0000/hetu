@@ -46,6 +46,9 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    volumes:
+      # 将手动下载的 sam3.pt 放在宿主机 ./models/sam3/ 下，避免访问 Hugging Face。
+      - ./models/sam3:/models/sam3:ro
     # ports:
     #   - "5000:5000"
     # deploy:

@@ -232,7 +232,19 @@ def main():
     from sam3.model.sam3_image_processor import Sam3Processor
 
     logger.info("Loading SAM 3 on %s ...", device)
-    sam3_model = build_sam3_image_model(device=device)
+    checkpoint_path = os.getenv("SAM3_CHECKPOINT_PATH") or None
+    default_checkpoint_path = "/models/sam3/sam3.pt"
+    if checkpoint_path is None and os.path.isfile(default_checkpoint_path):
+        checkpoint_path = default_checkpoint_path
+    if checkpoint_path is not None:
+        if not os.path.isfile(checkpoint_path):
+            raise SystemExit(f"SAM 3 权重文件不存在: {checkpoint_path}")
+        logger.info("Using local checkpoint: %s", checkpoint_path)
+    sam3_model = build_sam3_image_model(
+        device=device,
+        checkpoint_path=checkpoint_path,
+        load_from_HF=checkpoint_path is None,
+    )
     sam3_processor = Sam3Processor(sam3_model, device=device, resolution=args.resolution)
     MODEL_NAME = "sam3"
     logger.info("SAM 3 loaded.")
