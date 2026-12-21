@@ -17,6 +17,7 @@ Quick start:
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 import io
 import os
 import time
@@ -119,10 +120,11 @@ def _detect_and_segment(
 ) -> list[ResultItem]:
     """Run SAM 3 text-prompted detection + segmentation for a single label."""
     inference_state = sam3_processor.set_image(image)
-    output = sam3_processor.set_text_prompt(
-        state=inference_state,
-        prompt=label.name,
-    )
+    with _Sam3CpuMode() if device == "cpu" else nullcontext():
+        output = sam3_processor.set_text_prompt(
+            state=inference_state,
+            prompt=label.name,
+        )
 
     masks = output.get("masks")       # [N, H, W]
     boxes = output.get("boxes")       # [N, 4] xyxy
@@ -187,7 +189,40 @@ async def health():
     return {"status": "ok", "model": MODEL_NAME, "device": device}
 
 
-# -- entrypoint ---------------------------------------------------------------
+class _Sam3CpuMode(torch.overrides.TorchFunctionMode):
+    """Keep SAM3's positional caches and geometry tensors on CPU."""
+
+    def __torch_function__(self, func, types, args=(), kwargs=None):
+        if func is torch.Tensor.pin_memory:
+            return args[0]
+        kwargs = kwargs or {}
+        if kwargs.get("device") == "cuda":
+            kwargs = {**kwargs, "device": "cpu"}
+        return func(*args, **kwargs)
+
+
+def _build_image_model(device: str, **kwargs):
+    from sam3.model_builder import build_sam3_image_model
+
+    if device != "cpu":
+        return build_sam3_image_model(device=device, **kwargs)
+
+    from sam3.model.vitdet import Mlp
+
+    with _Sam3CpuMode():
+        model = build_sam3_image_model(device=device, **kwargs)
+
+    # Reuse the loaded layers without SAM3's fused projection, which forces
+    # bfloat16 activations into the next float32 linear layer on CPU.
+    for name, layer in list(model.named_modules()):
+        if isinstance(layer, Mlp):
+            mlp = torch.nn.Sequential(
+                layer.fc1, layer.act, layer.drop1, layer.norm, layer.fc2, layer.drop2
+            )
+            model.set_submodule(name, mlp.eval())
+    return model
+
+
 def main():
     global sam3_model, sam3_processor, device, MODEL_NAME
 
@@ -202,11 +237,12 @@ def main():
     if device not in {"cpu", "cuda"}:
         parser.error("SAM3_DEVICE must be 'cpu' or 'cuda'")
 
-    from sam3.model_builder import build_sam3_image_model
     from sam3.model.sam3_image_processor import Sam3Processor
 
     logger.info("Loading SAM 3 on %s ...", device)
-    sam3_model = build_sam3_image_model(device=device)
+    sam3_model = _build_image_model(
+        device, checkpoint_path=os.getenv("SAM3_CHECKPOINT_PATH") or None
+    )
     sam3_processor = Sam3Processor(sam3_model, device=device)
     MODEL_NAME = "sam3"
     logger.info("SAM 3 loaded.")
