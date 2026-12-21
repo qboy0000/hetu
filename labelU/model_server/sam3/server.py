@@ -11,13 +11,14 @@ Implements the LabelU auto-label model API protocol:
 Quick start:
   pip install -r requirements.txt
   python server.py                        # default: 0.0.0.0:5000
-  python server.py --port 5001 --device cuda
+  SAM3_DEVICE=cuda python server.py --port 5001
 """
 
 from __future__ import annotations
 
 import argparse
 import io
+import os
 import time
 import logging
 from typing import Any
@@ -193,17 +194,20 @@ def main():
     parser = argparse.ArgumentParser(description="LabelU SAM 3 Model Server")
     parser.add_argument("--port", type=int, default=5000)
     parser.add_argument("--host", type=str, default="0.0.0.0")
-    parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
 
-    device = args.device
+    device = os.getenv("SAM3_DEVICE", "").strip().lower()
+    if not device:
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device not in {"cpu", "cuda"}:
+        parser.error("SAM3_DEVICE must be 'cpu' or 'cuda'")
 
     from sam3.model_builder import build_sam3_image_model
     from sam3.model.sam3_image_processor import Sam3Processor
 
     logger.info("Loading SAM 3 on %s ...", device)
-    sam3_model = build_sam3_image_model()
-    sam3_processor = Sam3Processor(sam3_model)
+    sam3_model = build_sam3_image_model(device=device)
+    sam3_processor = Sam3Processor(sam3_model, device=device)
     MODEL_NAME = "sam3"
     logger.info("SAM 3 loaded.")
 

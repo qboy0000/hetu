@@ -8,9 +8,10 @@ WORKDIR /app
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+RUN python -c "from sam3.model_builder import build_sam3_image_model; from sam3.model.sam3_image_processor import Sam3Processor"
 
 COPY server.py .
 
 EXPOSE 5000
 
-CMD ["python", "server.py", "--device", "cuda"]
+CMD ["python", "server.py"]
