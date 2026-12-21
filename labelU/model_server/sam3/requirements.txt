@@ -1,6 +1,8 @@
 # SAM3 uses torch.jit.script, which newer PyTorch releases removed.
 torch==2.8.0
 torchvision==0.23.0
+# SAM3 imports Triton even on CPU. Torch 2.8 only installs it on Linux x86_64.
+triton==3.5.1; platform_system == "Linux" and platform_machine == "aarch64"
 # SAM3 imports pkg_resources, removed in setuptools 82.
 setuptools<82
 einops
