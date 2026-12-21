@@ -120,10 +120,12 @@ def _detect_and_segment(
 ) -> list[ResultItem]:
     """Run SAM 3 text-prompted detection + segmentation for a single label."""
     inference_state = sam3_processor.set_image(image)
+    # Use the concept for inference, but preserve the LabelU ID in results.
+    prompt = label.name.removeprefix("tag-").strip() or label.name
     with _Sam3CpuMode() if device == "cpu" else nullcontext():
         output = sam3_processor.set_text_prompt(
             state=inference_state,
-            prompt=label.name,
+            prompt=prompt,
         )
 
     masks = output.get("masks")       # [N, H, W]

@@ -23,6 +23,9 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      # SAM3 通过容器网络回读本地样本图片。
+      MEDIA_HOST: ${MEDIA_HOST:-http://labelu:8000}
     healthcheck:
       test:
         - CMD
@@ -56,6 +59,9 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      SAM3_CHECKPOINT_PATH: ${SAM3_CHECKPOINT_PATH:-/models/sam3/sam3.pt}
+      HF_HUB_OFFLINE: "1"
     healthcheck:
       test:
         - CMD
