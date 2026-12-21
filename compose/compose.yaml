@@ -23,6 +23,16 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).close()"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 1m
     links:
       - mysql
     depends_on:
@@ -46,6 +56,16 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=5).close()"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5m
     volumes:
       # 将手动下载的 sam3.pt 放在宿主机 ./models/sam3/ 下，避免访问 Hugging Face。
       - ./models/sam3:/models/sam3:ro

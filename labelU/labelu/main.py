@@ -126,6 +126,12 @@ add_router(app=app)
 add_ws_router(app=app)
 add_middleware(app=app)
 
+
+@app.get("/health", include_in_schema=False)
+async def health():
+    return {"status": "ok"}
+
+
 class NoCacheStaticFiles(StaticFiles):
     def __init__(self, *args: Any, **kwargs: Any):
         self.cachecontrol = "max-age=0, no-cache, no-store, must-revalidate"
