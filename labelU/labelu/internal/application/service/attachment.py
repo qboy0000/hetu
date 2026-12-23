@@ -19,6 +19,7 @@ from labelu.internal.common.storage import (
     create_thumbnail_bytes,
     get_storage_backend,
 )
+from labelu.internal.common.video import ensure_h264_video
 from labelu.internal.domain.models.user import User
 from labelu.internal.domain.models.attachment import TaskAttachment
 from labelu.internal.adapter.persistence import crud_task
@@ -130,13 +131,35 @@ async def create(
                 total_size += len(chunk)
                 logger.debug(f"{total_size} bytes written")
 
-        if cmd.file.content_type and cmd.file.content_type.startswith("image/"):
+        content_type = cmd.file.content_type
+        if content_type and content_type.startswith("image/"):
             thumbnail_bytes = create_thumbnail_bytes(temp_file_path)
+        else:
+            try:
+                transcoded = await ensure_h264_video(temp_file_path, content_type, sanitized)
+            except RuntimeError as e:
+                raise LabelUException(
+                    code=ErrorCode.CODE_51000_CREATE_ATTACHMENT_ERROR,
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    message=f"Video transcoding failed: {e}",
+                )
+
+            if transcoded:
+                content_type = "video/mp4"
+                if Path(attachment_relative_path).suffix.lower() != ".mp4":
+                    new_relative_path = str(Path(attachment_relative_path).with_suffix(".mp4"))
+                    if storage.exists(new_relative_path):
+                        raise LabelUException(
+                            code=ErrorCode.CODE_51002_TASK_ATTACHMENT_ALREADY_EXISTS,
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                        )
+                    sanitized = Path(sanitized).with_suffix(".mp4").name
+                    attachment_relative_path = new_relative_path
 
         storage.save_file(
             local_path=temp_file_path,
             key=attachment_relative_path,
-            content_type=cmd.file.content_type,
+            content_type=content_type,
         )
 
         if thumbnail_bytes:
@@ -158,6 +181,8 @@ async def create(
         if thumbnail_bytes and storage.exists(thumbnail_key):
             storage.delete(thumbnail_key)
         logger.error(f"Upload failed: {str(e)}")
+        if isinstance(e, LabelUException):
+            raise
         raise LabelUException(
             code=ErrorCode.CODE_51000_CREATE_ATTACHMENT_ERROR,
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
