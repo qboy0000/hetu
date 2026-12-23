@@ -156,7 +156,13 @@ const ModelValidation = () => {
                   }
                   return next;
                 });
-                setFileList([file as unknown as UploadFile]);
+                // antd UploadFile expects originFileObj; handleRun reads it to build FormData.
+                setFileList([
+                  Object.assign(file as unknown as UploadFile, {
+                    originFileObj: file,
+                    status: 'done',
+                  }),
+                ]);
                 setResult(null);
                 return false;
               }}
@@ -185,7 +191,7 @@ const ModelValidation = () => {
 
         <Card size="small" title={t('validationResult')}>
           {!result ? (
-            <Empty description={t('validationPickImage')} />
+            <Empty description={t('validationResultEmpty')} />
           ) : (
             <Space direction="vertical" size="middle" style={{ width: '100%' }}>
               <Space wrap>

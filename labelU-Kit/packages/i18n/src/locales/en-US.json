@@ -494,6 +494,7 @@
   "validationRun": "Run validation",
   "validationRunning": "Validating…",
   "validationPickImage": "Select a model and upload an image first",
+  "validationResultEmpty": "Click \"Run validation\" to see detections",
   "validationResult": "Result",
   "validationDetections": "Detections",
   "validationNoDetections": "No detections",
