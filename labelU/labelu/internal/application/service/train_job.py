@@ -238,7 +238,6 @@ def create(
         "epochs": cmd.epochs,
         "imgsz": cmd.imgsz,
         "batch": cmd.batch,
-        "device": cmd.device,
         "patience": cmd.patience,
         "val_ratio": val_ratio,
         "classes": classes,
@@ -429,8 +428,6 @@ def _submit(db: Session, job: TrainJob) -> Optional[str]:
             "patience": params.get("patience") or 20,
             "name": job.name,
         }
-        if params.get("device"):
-            data["device"] = params["device"]
 
         with _client(timeout=settings.YOLO_TRAIN_TRANSFER_TIMEOUT_SECONDS) as client:
             response = client.post("/train", files=files, data=data)
@@ -550,7 +547,7 @@ def _build_description(job: TrainJob, task, remote: dict) -> str:
         f"- 样本：{job.sample_count or 0}（训练 {job.train_count or 0} / 验证 {job.val_count or 0}）",
         (
             f"- 参数：模型 {params.get('model')}，epochs {params.get('epochs')}，"
-            f"imgsz {params.get('imgsz')}，batch {params.get('batch')}，device {params.get('device') or 'default'}"
+            f"imgsz {params.get('imgsz')}，batch {params.get('batch')}"
         ),
         "",
         "| mAP50 | mAP50-95 | 精确率 | 召回率 |",

@@ -443,8 +443,6 @@
   "patience": "Early stopping patience",
   "patienceTip": "Stop early after this many epochs without improvement, 0 disables",
   "validationRatio": "Validation ratio",
-  "device": "Device",
-  "devicePlaceholder": "Auto when empty",
   "startTraining": "Start training",
   "trainingStarted": "Training job submitted",
   "trainingSubmitFailed": "Training request failed",

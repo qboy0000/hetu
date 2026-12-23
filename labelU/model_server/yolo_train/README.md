@@ -6,6 +6,26 @@ hetu 的模型训练后端。hetu 后端把任务里标注完成的样本导出�
 
 ## 部署
 
+### Compose 共享 SAM3 的 NVIDIA GPU
+
+在 Linux x86_64 主机上，`compose.cuda.yaml` 将 GPU 0 和宿主机驱动库映射到两个服务。
+在 `compose/.env` 中设置 `COMPOSE_FILE=compose.yaml:compose.cuda.yaml`、`SAM3_DEVICE=cuda` 和
+`YOLO_TRAIN_DEVICE=0`。训练设备仅由服务端环境变量指定，修改后需重建容器。
+
+```bash
+cd compose
+docker compose build yolo-train
+docker compose up -d --no-deps yolo-train
+docker compose exec yolo-train python -c "import torch; print(torch.cuda.get_device_name(0))"
+```
+
+`Dockerfile.cuda` 复用同一 `TAG` 下 SAM3 镜像的 CUDA 版 PyTorch 和 YOLO 镜像的预训练权重。
+如果 Docker 未安装 Buildx，可在 `compose` 目录改用以下命令构建默认 `main` 镜像：
+
+```bash
+docker build -f ../labelU/model_server/yolo_train/Dockerfile.cuda -t hetu-yolo-train-cuda:main ../labelU/model_server/yolo_train
+```
+
 ### Docker
 
 ```bash
@@ -63,6 +83,7 @@ python server.py --host 0.0.0.0 --port 8080
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `YOLO_TRAIN_DATA_DIR` | `/data` | 数据集和权重的存放目录 |
+| `YOLO_TRAIN_DEVICE` | 自动选择 | 训练设备，如 `cpu`、`0`、`0,1`。Compose 默认 `cpu`，CUDA 配置默认 `0` |
 | `YOLO_TRAIN_MAX_UPLOAD_MB` | `20480` | 单个上传文件（数据集压缩包、基础模型）的大小上限 |
 
 ## 接入 hetu
@@ -110,7 +131,6 @@ YOLO_TRAIN_ENDPOINT=http://yolo-train:8080
 | `epochs` | 整数 | 否 | `50` | 训练轮数 |
 | `imgsz` | 整数 | 否 | `640` | 输入图片尺寸 |
 | `batch` | 整数 | 否 | `16` | 批次大小 |
-| `device` | 字符串 | 否 | 空 | 训练设备，如 `cpu`、`0`、`0,1`；为空时由 ultralytics 自动选择 |
 | `patience` | 整数 | 否 | `20` | 早停耐心值，`0` 表示不早停 |
 | `workers` | 整数 | 否 | `2` | 数据加载进程数 |
 | `name` | 字符串 | 否 | 空 | 任务名称，仅用于记录 |

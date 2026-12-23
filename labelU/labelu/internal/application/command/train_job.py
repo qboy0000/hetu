@@ -33,9 +33,6 @@ class CreateTrainJobCommand(BaseModel):
     epochs: int = Field(default=50, ge=1, le=1000)
     imgsz: int = Field(default=640, ge=32, le=4096)
     batch: int = Field(default=16, ge=1, le=1024)
-    # Torch device understood by ultralytics: "cpu", "0" or "0,1". None lets the
-    # training service pick its default.
-    device: Optional[str] = Field(default=None, max_length=16)
     patience: int = Field(default=20, ge=0, le=1000, description="Early stopping patience, 0 disables")
     val_ratio: Optional[float] = Field(
         default=None, gt=0.0, lt=1.0, description="Share of samples held out for validation"

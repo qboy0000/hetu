@@ -205,17 +205,13 @@ class _Sam3CpuMode(torch.overrides.TorchFunctionMode):
 
 def _build_image_model(device: str, **kwargs):
     from sam3.model_builder import build_sam3_image_model
-
-    if device != "cpu":
-        return build_sam3_image_model(device=device, **kwargs)
-
     from sam3.model.vitdet import Mlp
 
-    with _Sam3CpuMode():
+    with _Sam3CpuMode() if device == "cpu" else nullcontext():
         model = build_sam3_image_model(device=device, **kwargs)
 
-    # Reuse the loaded layers without SAM3's fused projection, which forces
-    # bfloat16 activations into the next float32 linear layer on CPU.
+    # Keep float32 on CPU and CUDA (including V100): SAM3's fused projection
+    # forces bfloat16 activations into the next float32 linear layer.
     for name, layer in list(model.named_modules()):
         if isinstance(layer, Mlp):
             mlp = torch.nn.Sequential(

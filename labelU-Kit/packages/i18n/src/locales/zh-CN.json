@@ -443,8 +443,6 @@
   "patience": "早停耐心值",
   "patienceTip": "连续这么多轮指标没有提升就提前停止训练，0 表示不提前停止",
   "validationRatio": "验证集比例",
-  "device": "训练设备",
-  "devicePlaceholder": "留空自动选择",
   "startTraining": "开始训练",
   "trainingStarted": "训练任务已提交",
   "trainingSubmitFailed": "训练请求失败",

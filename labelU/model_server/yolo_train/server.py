@@ -43,6 +43,7 @@ JOB_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 TASK_MODES = ("detect", "segment")
 
 DATA_DIR = Path(os.environ.get("YOLO_TRAIN_DATA_DIR", "/data"))
+TRAIN_DEVICE = os.getenv("YOLO_TRAIN_DEVICE", "").strip()
 # Official weights baked into the image; see fetch_weights.py.
 WEIGHTS_DIR = Path(os.environ.get("YOLO_TRAIN_WEIGHTS_DIR", "/opt/yolo-weights"))
 MAX_UPLOAD_BYTES = int(os.environ.get("YOLO_TRAIN_MAX_UPLOAD_MB", "20480")) * 1024 * 1024
@@ -263,7 +264,7 @@ def train(job: Job) -> None:
         weights = str(base_model)
     else:
         weights = _resolve_weights(f"{params['model']}{'-seg' if segment else ''}.pt")
-    job.log(f"task={params['task']} model={weights} device={params.get('device') or 'auto'}")
+    job.log(f"task={params['task']} model={weights} device={TRAIN_DEVICE or 'auto'}")
     job.log(f"dataset={dataset_dir} epochs={params['epochs']} imgsz={params['imgsz']} batch={params['batch']}")
 
     model = YOLO(weights)
@@ -271,8 +272,8 @@ def train(job: Job) -> None:
     model.add_callback("on_train_epoch_start", _on_epoch_start)
     model.add_callback("on_train_batch_end", _on_batch_end)
     options: Dict[str, Any] = {}
-    if params.get("device"):
-        options["device"] = params["device"]
+    if TRAIN_DEVICE:
+        options["device"] = TRAIN_DEVICE
     model.train(
         data=str(yaml_path),
         epochs=params["epochs"],
@@ -463,7 +464,6 @@ async def submit(
     epochs: int = Form(50, ge=1, le=1000),
     imgsz: int = Form(640, ge=32, le=4096),
     batch: int = Form(16, ge=1, le=1024),
-    device: str = Form("", max_length=16),
     patience: int = Form(20, ge=0, le=1000),
     workers: int = Form(2, ge=0, le=32),
     name: str = Form("", max_length=128),
@@ -487,7 +487,6 @@ async def submit(
                 "epochs": epochs,
                 "imgsz": imgsz,
                 "batch": batch,
-                "device": device,
                 "patience": patience,
                 "workers": workers,
                 "name": name,

@@ -60,7 +60,6 @@ interface TrainFormValues {
   batch: number;
   patience: number;
   val_ratio_percent: number;
-  device?: string;
 }
 
 interface TrainDrawerProps {
@@ -228,7 +227,6 @@ const TrainDrawer = ({ open, taskId, taskName, onClose }: TrainDrawerProps) => {
           batch: values.batch,
           patience: values.patience,
           val_ratio: values.val_ratio_percent / 100,
-          device: values.device?.trim() || null,
         };
         await createTrainJob(taskId, body);
         message.success(t('trainingStarted'));
@@ -412,9 +410,6 @@ const TrainDrawer = ({ open, taskId, taskName, onClose }: TrainDrawerProps) => {
                   </Form.Item>
                   <Form.Item name="val_ratio_percent" label={t('validationRatio')} rules={[{ required: true }]} extra="%">
                     <InputNumber min={1} max={99} />
-                  </Form.Item>
-                  <Form.Item name="device" label={t('device')}>
-                    <Input maxLength={16} placeholder={t('devicePlaceholder')} style={{ width: 140 }} />
                   </Form.Item>
                 </Space>
                 <Form.Item>

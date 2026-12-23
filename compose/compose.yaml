@@ -24,7 +24,7 @@ services:
     env_file:
       - .env
     environment:
-      # SAM3 通过容器网络回读本地样本图片。
+      # 标注模型通过容器网络回读本地样本图片。
       MEDIA_HOST: ${MEDIA_HOST:-http://labelu:8000}
     healthcheck:
       test:
@@ -50,9 +50,7 @@ services:
       hetu-net:
         ipv4_address: 172.16.200.11
 
-  # SAM 3 模型服务：运行时自动选择设备——有 CUDA GPU 用 GPU，否则用 CPU。
-  # 默认镜像装的是 CPU 版 torch；GPU 机器请换用 CUDA 版镜像，并取消下方 deploy 注释
-  # （需先安装 nvidia-container-toolkit）。可用 .env 中的 SAM3_DEVICE=cpu/cuda 强制指定。
+  # SAM 3 默认使用 CPU。Linux x86_64 主机可通过 compose.cuda.yaml 映射 NVIDIA GPU。
   sam3:
     image: docker.cnb.cool/qboy0/hetu/sam3:${TAG:-main}
     container_name: sam3
@@ -62,7 +60,7 @@ services:
     environment:
       SAM3_CHECKPOINT_PATH: ${SAM3_CHECKPOINT_PATH:-/models/sam3/sam3.pt}
       HF_HUB_OFFLINE: "1"
-    healthcheck:
+    healthcheck: &model-healthcheck
       test:
         - CMD
         - python
@@ -77,16 +75,34 @@ services:
       - ./models/sam3:/models/sam3:ro
     # ports:
     #   - "5000:5000"
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices:
-    #         - driver: nvidia
-    #           count: all
-    #           capabilities: [gpu]
     networks:
       hetu-net:
         ipv4_address: 172.16.200.14
+
+  # 以下两个模型的权重已在构建镜像时下载，运行时使用镜像内的缓存。
+  florence2:
+    image: docker.cnb.cool/qboy0/hetu/florence2:${TAG:-main}
+    container_name: florence2
+    restart: unless-stopped
+    environment:
+      HF_HUB_OFFLINE: "1"
+    command: ["python", "server.py", "--device", "${FLORENCE2_DEVICE:-cpu}"]
+    healthcheck: *model-healthcheck
+    networks:
+      hetu-net:
+        ipv4_address: 172.16.200.15
+
+  grounding-dino-sam:
+    image: docker.cnb.cool/qboy0/hetu/grounding-dino-sam:${TAG:-main}
+    container_name: grounding-dino-sam
+    restart: unless-stopped
+    environment:
+      HF_HUB_OFFLINE: "1"
+    command: ["python", "server.py", "--device", "${GROUNDING_DINO_SAM_DEVICE:-cpu}"]
+    healthcheck: *model-healthcheck
+    networks:
+      hetu-net:
+        ipv4_address: 172.16.200.16
 
   labelu-frontend:
     image: docker.cnb.cool/qboy0/hetu/frontend:${TAG:-main}
@@ -107,19 +123,20 @@ services:
       hetu-net:
         ipv4_address: 172.16.200.12
 
-  # YOLO 训练服务。默认使用 CPU 版 torch；使用 NVIDIA GPU 时，
-  # 在 build 下增加 args，并取消 deploy 段的注释。
+  # YOLO 训练服务。默认使用 CPU 版 torch；GPU 配置见 compose.cuda.yaml。
   yolo-train:
     image: docker.cnb.cool/qboy0/hetu/yolo-train:${TAG:-main}
     container_name: yolo-train
     restart: unless-stopped
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices:
-    #         - driver: nvidia
-    #           count: all
-    #           capabilities: [gpu]
+    environment:
+      YOLO_TRAIN_DEVICE: ${YOLO_TRAIN_DEVICE:-cpu}
+    healthcheck:
+      <<: *model-healthcheck
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=5).close()"
     volumes:
       - ./data/yolo-train:/data
     # labelu 通过服务名访问训练服务：YOLO_TRAIN_ENDPOINT=http://yolo-train:8080

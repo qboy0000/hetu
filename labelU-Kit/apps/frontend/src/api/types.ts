@@ -1052,8 +1052,6 @@ export interface CreateTrainJobCommand {
   epochs?: number;
   imgsz?: number;
   batch?: number;
-  /** Torch device such as "cpu" or "0"; omit to let the training service choose. */
-  device?: string | null;
   /** Early stopping patience, 0 disables. */
   patience?: number;
   /** Share of samples held out for validation. */

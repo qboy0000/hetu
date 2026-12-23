@@ -1,0 +1,18 @@
+# Share SAM3's V100-compatible CUDA PyTorch layers and YOLO's offline weights.
+ARG TAG=main
+FROM docker.cnb.cool/qboy0/hetu/yolo-train:${TAG} AS weights
+FROM docker.cnb.cool/qboy0/hetu/sam3:${TAG}
+
+# The base already provides torch, torchvision and headless OpenCV.
+RUN pip install --no-cache-dir python-multipart requests nvidia-ml-py ultralytics-thop ultralytics-platform \
+    && pip install --no-cache-dir --no-deps ultralytics==8.4.251
+
+ENV YOLO_TRAIN_WEIGHTS_DIR=/opt/yolo-weights \
+    YOLO_TRAIN_DATA_DIR=/data \
+    YOLO_CONFIG_DIR=/data/config \
+    PYTHONUNBUFFERED=1
+COPY --from=weights /opt/yolo-weights /opt/yolo-weights
+WORKDIR /app
+COPY server.py /app/server.py
+EXPOSE 8080
+CMD ["python", "server.py", "--host", "0.0.0.0", "--port", "8080"]
