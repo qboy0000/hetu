@@ -4,6 +4,7 @@ import Icon, {
   FileSearchOutlined,
   PoweroffOutlined,
   RocketOutlined,
+  SettingOutlined,
   UnorderedListOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -22,14 +23,19 @@ import BrandLogo from '../BrandLogo';
 import Breadcrumb from '../Breadcrumb';
 import { NavigationWrapper } from './style';
 import TaskTip from './TaskTip';
-import LanguageSwitcher from '../LangSwitcher';
 import { UserAvatar } from '../UserAvatar';
+
+const langOptions = [
+  { key: 'zh-CN', label: '简体中文' },
+  { key: 'en-US', label: 'English' },
+];
 
 const Homepage = () => {
   const me = useMe();
   const navigate = useNavigate();
   const isSampleDetail = useMatch('/tasks/:taskId/samples/:sampleId');
   const { t, i18n } = useTranslation();
+  const currentLang = ['zh', 'zh_CN', 'zh-CN'].includes(i18n.language) ? 'zh-CN' : 'en-US';
 
   const logout = async (e: any) => {
     e.stopPropagation();
@@ -90,11 +96,6 @@ const Homepage = () => {
             {t('taskList')}
           </Button>
         </Link>
-        <Link to="/users">
-          <Button type="link" icon={<UserOutlined />} style={{ color: 'rgba(0, 0, 0, 0.85)' }}>
-            {t('userManagement')}
-          </Button>
-        </Link>
         <Link to="/datasources">
           <Button type="link" icon={<DatabaseOutlined />} style={{ color: 'rgba(0, 0, 0, 0.85)' }}>
             {t('dataSources')}
@@ -115,7 +116,33 @@ const Homepage = () => {
             {t('modelTraining')}
           </Button>
         </Link>
-        <LanguageSwitcher />
+        <Dropdown
+          trigger={['click']}
+          menu={{
+            selectedKeys: [currentLang],
+            items: [
+              {
+                key: 'users',
+                icon: <UserOutlined />,
+                label: t('userManagement'),
+                onClick: () => navigate('/users'),
+              },
+              { type: 'divider' },
+              ...langOptions.map((item) => ({
+                key: item.key,
+                label: item.label,
+                onClick: () => {
+                  i18n.changeLanguage(item.key);
+                  window.location.reload();
+                },
+              })),
+            ],
+          }}
+        >
+          <Button type="link" icon={<SettingOutlined />} style={{ color: 'rgba(0, 0, 0, 0.85)' }}>
+            {t('systemManagement')}
+          </Button>
+        </Dropdown>
         <Dropdown
           trigger={['click']}
           menu={{

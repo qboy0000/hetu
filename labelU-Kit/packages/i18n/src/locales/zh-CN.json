@@ -475,6 +475,7 @@
   "viewTask": "查看任务",
   "logTailTip": "每个训练只保留最近 200 行日志",
   "noLogYet": "训练服务还没有输出日志",
+  "systemManagement": "系统管理",
   "userManagement": "用户管理",
   "createUser": "新建用户",
   "resetPassword": "重置密码",

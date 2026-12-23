@@ -475,6 +475,7 @@
   "viewTask": "View task",
   "logTailTip": "Only the last 200 log lines of each training are kept",
   "noLogYet": "The training service has not written any log yet",
+  "systemManagement": "System Management",
   "userManagement": "User Management",
   "createUser": "Create User",
   "resetPassword": "Reset Password",
