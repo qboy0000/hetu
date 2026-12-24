@@ -177,6 +177,30 @@ async def update(
 
 
 @router.post(
+    "/{task_id}/samples/{sample_id}/reset",
+    response_model=OkResp[SampleResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def reset_to_new(
+    task_id: int,
+    sample_id: int,
+    authorization: HTTPAuthorizationCredentials = Security(security),
+    db: Session = Depends(db_module.get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Reset an annotated sample back to NEW and clear its annotation result.
+    """
+    data = await service.reset_to_new(
+        db=db,
+        task_id=task_id,
+        sample_id=sample_id,
+        current_user=current_user,
+    )
+    return OkResp[SampleResponse](data=data)
+
+
+@router.post(
     "/{task_id}/samples/{sample_id}/auto_label",
     response_model=OkResp[AutoLabelResponse],
     status_code=status.HTTP_200_OK,

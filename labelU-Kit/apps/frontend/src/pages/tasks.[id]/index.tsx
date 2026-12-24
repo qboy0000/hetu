@@ -16,7 +16,7 @@ import type { TaskLoaderResult } from '@/loaders/task.loader';
 import BlockContainer from '@/layouts/BlockContainer';
 import { downloadFromUrl } from '@/utils';
 import { deletePreAnnotationFile } from '@/api/services/preAnnotations';
-import { deleteSamples, createAutoLabelJob, getAutoLabelJobStatus } from '@/api/services/samples';
+import { deleteSamples, createAutoLabelJob, getAutoLabelJobStatus, resetSampleToNew } from '@/api/services/samples';
 import { UserAvatar } from '@/components/UserAvatar';
 import useMe from '@/hooks/useMe';
 
@@ -174,6 +174,12 @@ const Samples = () => {
 
   const handleDeleteSample = async (ids: number[]) => {
     await deleteSamples({ task_id: taskId }, { sample_ids: ids });
+    revalidator.revalidate();
+  };
+
+  const handleResetSampleToNew = async (id: number) => {
+    await resetSampleToNew(taskId, id);
+    message.success(t('resetToNewSuccess'));
     revalidator.revalidate();
   };
 
@@ -388,8 +394,8 @@ const Samples = () => {
           return '-';
         }
 
-        if (!isTaskReadyToAnnotate) {
-          return '';
+        if (!isTaskReadyToAnnotate || !updated_at) {
+          return '-';
         }
 
         return formatter.format('dateTime', new Date(updated_at), { style: 'YYYY-MM-DD HH:mm' });
@@ -399,7 +405,7 @@ const Samples = () => {
       title: '',
       dataIndex: 'option',
       key: 'option',
-      width: 140,
+      width: 220,
       align: 'center',
       fixed: 'right',
       render: (x, record) => {
@@ -432,6 +438,11 @@ const Samples = () => {
               <Link to={`/tasks/${taskId}/samples/${record.id}`}>
                 <Button type="link">{t('startAnnotate')}</Button>
               </Link>
+            )}
+            {isMeTheCreator && (record as SampleResponse).state === SampleState.DONE && (
+              <Popconfirm title={t('resetToNewConfirm')} onConfirm={() => handleResetSampleToNew(record.id!)}>
+                <Button type="link">{t('resetToNew')}</Button>
+              </Popconfirm>
             )}
             {isMeTheCreator && (
               <Popconfirm title={t('deleteConfirm')} onConfirm={() => handleDeleteSample([record.id!])}>

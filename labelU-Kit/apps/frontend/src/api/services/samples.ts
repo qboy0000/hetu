@@ -45,6 +45,13 @@ export async function getSamples({
   });
 }
 
+export async function resetSampleToNew(
+  taskId: number,
+  sampleId: number,
+): Promise<OkRespSampleResponse> {
+  return await request.post(`/v1/tasks/${taskId}/samples/${sampleId}/reset`);
+}
+
 export async function getSample({
   task_id,
   sample_id,

@@ -428,6 +428,82 @@ async def patch(
     )
 
 
+async def reset_to_new(
+    db: Session,
+    task_id: int,
+    sample_id: int,
+    current_user: User,
+) -> SampleResponse:
+    """Reset an annotated sample back to NEW and discard its annotation result."""
+    task = crud_task.get(db=db, task_id=task_id)
+    if not task:
+        raise LabelUException(
+            code=ErrorCode.CODE_50002_TASK_NOT_FOUND,
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    assert_task_access(task, current_user)
+
+    sample = crud_sample.get(db=db, sample_id=sample_id)
+    if not sample or sample.task_id != task_id:
+        raise LabelUException(
+            code=ErrorCode.CODE_55001_SAMPLE_NOT_FOUND,
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    with begin_transaction(db):
+        sample.updaters.clear()
+        updated_sample = crud_sample.update(
+            db=db,
+            db_obj=sample,
+            obj_in={
+                TaskSample.state.key: SampleState.NEW.value,
+                TaskSample.data.key: "{}",
+                TaskSample.annotated_count.key: 0,
+                TaskSample.updated_at.key: None,
+            },
+        )
+        statics = crud_sample.statics(db=db, task_ids=[task_id])
+        new_sample_cnt = statics.get(f"{task_id}_{SampleState.NEW.value}", 0)
+        task_obj_in = {
+            Task.status.key: (
+                TaskStatus.FINISHED.value if new_sample_cnt == 0 else TaskStatus.INPROGRESS.value
+            )
+        }
+        if task.status != task_obj_in[Task.status.key]:
+            crud_task.update(db=db, db_obj=task, obj_in=task_obj_in)
+
+    await sampleConnectionManager.send_message(
+        client_id=f"task_{task_id}",
+        message=Message(
+            type=MessageType.UPDATE,
+            data=TaskSampleWsPayload(
+                task_id=task_id,
+                user_id=current_user.id,
+                username=current_user.username,
+                sample_id=sample_id,
+            )
+        )
+    )
+
+    return SampleResponse(
+        id=updated_sample.id,
+        inner_id=updated_sample.inner_id,
+        state=updated_sample.state,
+        data=json.loads(updated_sample.data),
+        is_pre_annotated=is_sample_pre_annotated(db=db, task_id=task_id, sample_name=sample.file.filename if sample.file else None),
+        file=build_attachment_response(updated_sample.file),
+        annotated_count=updated_sample.annotated_count,
+        created_at=updated_sample.created_at,
+        created_by=UserResp(
+            id=updated_sample.owner.id,
+            username=updated_sample.owner.username,
+        ),
+        updated_at=updated_sample.updated_at,
+        updaters=[],
+    )
+
+
 async def delete(
     db: Session, sample_ids: List[int], current_user: User
 ) -> CommonDataResp:
