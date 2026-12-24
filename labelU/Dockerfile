@@ -4,7 +4,7 @@ WORKDIR /labelu
 
 # RUN pip3 --no-cache-dir install -U labelu
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    pkg-config default-libmysqlclient-dev build-essential \
+    pkg-config default-libmysqlclient-dev build-essential ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && pip3 --no-cache-dir install mysqlclient
 COPY labelu/ /src/labelu/labelu
