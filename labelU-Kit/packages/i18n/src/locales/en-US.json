@@ -78,6 +78,8 @@
   "filename": "Filename",
   "dataPreview": "Data preview",
   "preAnnotation": "Pre-annotation",
+  "loadPreAnnotation": "Load pre-annotations",
+  "saveBeforeLoadPreAnnotation": "Save or clear current annotations before loading pre-annotations.",
   "preAnnotationDescription": "Upload a json or jsonl format pre-annotation file when importing data, refer to",
   "example": "Example",
   "annotationState": "Status",

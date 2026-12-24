@@ -32,6 +32,9 @@ interface AnnotationRightCornerProps {
   totalSize: number;
 
   isLastPage: boolean;
+
+  availableId?: number;
+  onLoadPreAnnotation: (id: number) => void;
 }
 
 export const SAMPLE_CHANGED = 'sampleChanged';
@@ -66,7 +69,14 @@ export interface AnnotationLoaderData {
   samples: SampleListResponse;
 }
 
-const AnnotationRightCorner = ({ noSave, fetchNext, totalSize, isLastPage }: AnnotationRightCornerProps) => {
+const AnnotationRightCorner = ({
+  noSave,
+  fetchNext,
+  totalSize,
+  isLastPage,
+  availableId,
+  onLoadPreAnnotation,
+}: AnnotationRightCornerProps) => {
   const isFetching = useIsFetching();
   const isMutating = useIsMutating();
   const isGlobalLoading = isFetching > 0 || isMutating > 0;
@@ -387,6 +397,9 @@ const AnnotationRightCorner = ({ noSave, fetchNext, totalSize, isLastPage }: Ann
         overwrite: true,
         filter_by_labels: filterByLabels,
       });
+      if (response.data.pre_annotation_id) {
+        onLoadPreAnnotation(response.data.pre_annotation_id);
+      }
       await revalidator.revalidate();
       if (response.data.warning_message) {
         message.warning(response.data.warning_message);
@@ -399,7 +412,7 @@ const AnnotationRightCorner = ({ noSave, fetchNext, totalSize, isLastPage }: Ann
     } finally {
       setIsAutoLabeling(false);
     }
-  }, [filterByLabels, isMeTheCurrentUser, noSave, revalidator, sampleId, t, task?.media_type, taskId]);
+  }, [filterByLabels, isMeTheCurrentUser, noSave, onLoadPreAnnotation, revalidator, sampleId, t, task?.media_type, taskId]);
 
   const handlePrevSample = useCallback(async () => {
     if (sampleIndex === 0) {
@@ -540,6 +553,22 @@ const AnnotationRightCorner = ({ noSave, fetchNext, totalSize, isLastPage }: Ann
           </>
         )}
       </FlexLayout>
+      {availableId !== undefined && !noSave && (
+        <Button
+          type="text"
+          disabled={isGlobalLoading || isAutoLabeling || !isMeTheCurrentUser}
+          onClick={async () => {
+            const current = await imageAnnotationRef.current?.getAnnotations();
+            if (!_.every(current, _.isEmpty)) {
+              message.warning(t('saveBeforeLoadPreAnnotation'));
+              return;
+            }
+            onLoadPreAnnotation(availableId);
+          }}
+        >
+          {t('loadPreAnnotation')}
+        </Button>
+      )}
       {task?.media_type === MediaType.IMAGE && (
         <Dropdown.Button
           type="text"
