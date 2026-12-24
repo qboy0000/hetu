@@ -47,7 +47,22 @@ const AnnotationPage = () => {
   const sample = (useRouteLoaderData('annotation') as any).sample as Awaited<ReturnType<typeof getSample>>;
   const preAnnotation = (useRouteLoaderData('annotation') as any).preAnnotation;
   const { t } = useTranslation();
-  const activePreAnnotation = useMemo(() => _.last(preAnnotation?.data), [preAnnotation]);
+  const [requestedId, setRequestedId] = useState<number>();
+  useEffect(() => setRequestedId(undefined), [routeParams.sampleId]);
+  const activePreAnnotation = useMemo(() => {
+    // A later empty AI prediction must not hide imported annotations or their label config.
+    const entries: { id: number; data: string; file?: unknown }[] = preAnnotation?.data ?? [];
+    return _.findLast(entries, (entry) => {
+      if (entry.file) {
+        return true;
+      }
+      const payload = JSON.parse(entry.data || 'null');
+      return (
+        payload?.meta?.source_type !== 'ai_generated' ||
+        _.some(payload.annotations, (tool: { result?: unknown[] }) => !!tool.result?.length)
+      );
+    });
+  }, [preAnnotation]);
 
   const preAnnotationConfig = useMemo(() => {
     const result: Partial<Record<AllToolName, any>> = {};
@@ -190,15 +205,6 @@ const AnnotationPage = () => {
 
   const leftSiderContent = useMemo(() => <SlideLoader />, []);
 
-  const topActionContent = (
-    <AnnotationRightCorner
-      totalSize={totalCount}
-      fetchNext={svc}
-      isLastPage={serverPage >= Math.ceil(totalCount / PAGE_SIZE)}
-      noSave={!!searchParams.get('noSave')}
-    />
-  );
-
   const annotationContextValue = useMemo(() => {
     return {
       samples,
@@ -227,6 +233,24 @@ const AnnotationPage = () => {
       return convertAudioAndVideoSample(sample?.data, task.media_type);
     }
   }, [sample?.data, task?.media_type]);
+
+  const canLoadPreAnnotation =
+    task?.media_type === MediaType.IMAGE &&
+    sample.data.state === SampleState.DONE &&
+    _.every(editingSample?.data, _.isEmpty);
+  const showPreAnnotations =
+    sample.data.state === SampleState.NEW ||
+    (canLoadPreAnnotation && requestedId !== undefined && activePreAnnotation?.id === requestedId);
+  const topActionContent = (
+    <AnnotationRightCorner
+      totalSize={totalCount}
+      fetchNext={svc}
+      isLastPage={serverPage >= Math.ceil(totalCount / PAGE_SIZE)}
+      noSave={!!searchParams.get('noSave')}
+      onLoadPreAnnotation={setRequestedId}
+      availableId={canLoadPreAnnotation && !showPreAnnotations ? activePreAnnotation?.id : undefined}
+    />
+  );
 
   const renderSidebar = useMemo(() => {
     return () => leftSiderContent;
@@ -336,7 +360,7 @@ const AnnotationPage = () => {
         selectedTool={disabled ? undefined : currentTool}
         selectedLabel={disabled ? undefined : currentLabel}
         preAnnotationLabels={preAnnotationConfig}
-        preAnnotations={sample.data.state === SampleState.NEW ? preAnnotations : undefined}
+        preAnnotations={showPreAnnotations ? preAnnotations : undefined}
       />
     );
   } else if (task?.media_type === MediaType.VIDEO) {
