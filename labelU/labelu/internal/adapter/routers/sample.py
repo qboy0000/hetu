@@ -87,9 +87,11 @@ async def list_by(
     size: Union[int, None] = 100,
     sort: Union[str, None] = Query(
         default=None,
-        pattern=r"^(annotated_count|state|inner_id|updated_at):(desc|asc)"
-        r"(,(annotated_count|state|inner_id|updated_at):(desc|asc))*$",
+        pattern=r"^(annotated_count|state|inner_id|filename|updated_at):(desc|asc)"
+        r"(,(annotated_count|state|inner_id|filename|updated_at):(desc|asc))*$",
     ),
+    search: Union[str, None] = Query(default=None, max_length=256),
+    state: Union[str, None] = Query(default=None, pattern=r"^(NEW|DONE|SKIPPED)$"),
     authorization: HTTPAuthorizationCredentials = Security(security),
     db: Session = Depends(db_module.get_db),
     current_user: User = Depends(get_current_user),
@@ -113,6 +115,8 @@ async def list_by(
         page=page,
         size=size,
         sorting=sort,
+        search=search,
+        state=state,
         current_user=current_user,
     )
 

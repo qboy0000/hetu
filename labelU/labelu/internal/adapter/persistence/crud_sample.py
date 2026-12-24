@@ -6,6 +6,7 @@ from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import Session
 from fastapi.encoders import jsonable_encoder
 
+from labelu.internal.domain.models.attachment import TaskAttachment
 from labelu.internal.domain.models.sample import SampleState
 from labelu.internal.domain.models.sample import TaskSample
 
@@ -45,12 +46,19 @@ def list_by(
     page: Union[int, None],
     size: int,
     sorting: Union[str, None],
+    search: Union[str, None] = None,
+    state: Union[str, None] = None,
 ) -> List[TaskSample]:
 
     # query filter
     query_filter = [TaskSample.deleted_at == None]
     if task_id:
         query_filter.append(TaskSample.task_id == task_id)
+    if search:
+        escaped_search = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query_filter.append(TaskAttachment.filename.ilike(f"%{escaped_search}%", escape="\\"))
+    if state:
+        query_filter.append(TaskSample.state == state)
 
     # case when for state enum
     whens = {state.value: index for index, state in enumerate(SampleState)}
@@ -61,6 +69,7 @@ def list_by(
     # input can never be interpolated into raw SQL.
     sortable_columns = {
         "inner_id": TaskSample.inner_id,
+        "filename": TaskAttachment.filename,
         "updated_at": TaskSample.updated_at,
         "annotated_count": TaskSample.annotated_count,
     }
@@ -90,12 +99,15 @@ def list_by(
         sort_keys = [(expr, direction) for _, expr, direction in parsed_sorts] + [
             (TaskSample.id, "asc")
         ]
-        anchor_values = [
-            whens.get(cursor_sample.state)
-            if col_name == TaskSample.state.key
-            else getattr(cursor_sample, col_name)
-            for col_name, _, _ in parsed_sorts
-        ] + [cursor_sample.id]
+        anchor_values = []
+        for col_name, _, _ in parsed_sorts:
+            if col_name == TaskSample.state.key:
+                anchor_values.append(whens.get(cursor_sample.state))
+            elif col_name == "filename":
+                anchor_values.append(cursor_sample.file.filename if cursor_sample.file else None)
+            else:
+                anchor_values.append(getattr(cursor_sample, col_name))
+        anchor_values.append(cursor_sample.id)
         predicate = _build_keyset_predicate(sort_keys, anchor_values, is_before=bool(before))
         if predicate is not None:
             query_filter.append(predicate)
@@ -105,7 +117,11 @@ def list_by(
         if after:
             query_filter.append(TaskSample.id > after)
 
-    query = db.query(TaskSample).filter(*query_filter)
+    query = (
+        db.query(TaskSample)
+        .outerjoin(TaskAttachment, TaskSample.file_id == TaskAttachment.id)
+        .filter(*query_filter)
+    )
 
     for _, order_target, direction in parsed_sorts:
         effective_asc = (direction == "asc") if not before else (direction == "desc")
@@ -184,11 +200,22 @@ def delete(db: Session, sample_ids: List[int]) -> None:
         )
 
 
-def count(db: Session, task_id: int) -> int:
+def count(
+    db: Session,
+    task_id: int,
+    search: Union[str, None] = None,
+    state: Union[str, None] = None,
+) -> int:
     query_filter = [TaskSample.deleted_at == None]
     if task_id:
         query_filter.append(TaskSample.task_id == task_id)
-    return db.query(TaskSample).filter(*query_filter).count()
+    query = db.query(TaskSample).outerjoin(TaskAttachment, TaskSample.file_id == TaskAttachment.id)
+    if search:
+        escaped_search = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query_filter.append(TaskAttachment.filename.ilike(f"%{escaped_search}%", escape="\\"))
+    if state:
+        query_filter.append(TaskSample.state == state)
+    return query.filter(*query_filter).count()
 
 
 def statics(

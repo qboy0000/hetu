@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useRevalidator, useRouteLoaderData, useSearchParams } from 'react-router-dom';
 import type { ColumnsType, TableProps } from 'antd/es/table';
-import { Table, Pagination, Button, Popconfirm, Tag, Tooltip, Avatar, Popover, Progress, message } from 'antd';
+import { Table, Pagination, Button, Popconfirm, Tag, Tooltip, Avatar, Popover, Progress, Input, Select, message } from 'antd';
 import { VideoCard, FlexLayout } from '@labelu/components-react';
 import _ from 'lodash-es';
 import formatter from '@labelu/formatter';
@@ -10,7 +10,7 @@ import { CheckCircleFilled, CloseCircleFilled, DownOutlined, QuestionCircleOutli
 import { useTranslation } from '@labelu/i18n';
 
 import type { PreAnnotationFileResponse, SampleResponse } from '@/api/types';
-import { MediaType, TaskStatus } from '@/api/types';
+import { MediaType, SampleState, TaskStatus } from '@/api/types';
 import ExportPortal from '@/components/ExportPortal';
 import type { TaskLoaderResult } from '@/loaders/task.loader';
 import BlockContainer from '@/layouts/BlockContainer';
@@ -52,6 +52,44 @@ const Samples = () => {
       size: '10',
     }),
   );
+
+  const keyword = searchParams.get('search')?.trim() ?? '';
+  const stateFilter = searchParams.get('state') ?? '';
+  const sortParam = searchParams.get('sort') ?? '';
+  const [searchValue, setSearchValue] = useState(keyword);
+
+  useEffect(() => {
+    setSearchValue(keyword);
+  }, [keyword]);
+
+  const getSortOrder = (columnKey: string) => {
+    const [sortColumn, direction] = sortParam.split(':');
+    if (sortColumn !== columnKey) {
+      return undefined;
+    }
+    return direction === 'asc' ? ('ascend' as const) : ('descend' as const);
+  };
+
+  const updateFilters = (nextFilters: { search?: string; state?: string }) => {
+    const nextParams = new URLSearchParams(searchParams);
+    const nextSearch = nextFilters.search?.trim() ?? '';
+    const nextState = nextFilters.state ?? '';
+
+    if (nextSearch) {
+      nextParams.set('search', nextSearch);
+    } else {
+      nextParams.delete('search');
+    }
+
+    if (nextState) {
+      nextParams.set('state', nextState);
+    } else {
+      nextParams.delete('state');
+    }
+
+    nextParams.set('page', '1');
+    setSearchParams(nextParams);
+  };
 
   const taskStatus = _.get(task, 'status');
   const isTaskReadyToAnnotate =
@@ -152,6 +190,8 @@ const Samples = () => {
       dataIndex: ['file', 'filename'],
       key: 'filename',
       align: 'left',
+      sorter: true,
+      sortOrder: getSortOrder('filename'),
       render: (filename, record) => {
         const _filename = (record as SampleResponse).file?.filename ?? '';
 
@@ -340,6 +380,7 @@ const Samples = () => {
       key: 'updated_at',
       align: 'left',
       sorter: true,
+      sortOrder: getSortOrder('updated_at'),
       render: (updated_at, record) => {
         const sampleNames = _.get(record, 'sample_names');
 
@@ -413,36 +454,26 @@ const Samples = () => {
   };
 
   const handleTableChange: TableProps<SampleResponse>['onChange'] = (pagination, filters, sorter) => {
+    const nextParams = new URLSearchParams(searchParams);
+
     if (!_.isEmpty(pagination)) {
-      searchParams.set('page', `${pagination.current}`);
-      searchParams.set('size', `${pagination.pageSize}`);
+      nextParams.set('page', `${pagination.current}`);
+      nextParams.set('size', `${pagination.pageSize}`);
     }
 
-    if (sorter) {
-      let sortValue = '';
-      // @ts-ignore
-      switch (sorter.order) {
-        case 'ascend':
-          sortValue = 'asc';
-          break;
-        case 'descend':
-          sortValue = 'desc';
-          break;
-        case undefined:
-          sortValue = 'desc';
-          break;
-      }
-      searchParams.set('sort', `${_.get(sorter, 'field')}:${sortValue}`);
+    if (!Array.isArray(sorter) && sorter.order) {
+      nextParams.set('sort', `${sorter.columnKey}:${sorter.order === 'ascend' ? 'asc' : 'desc'}`);
     } else {
-      searchParams.delete('sort');
+      nextParams.delete('sort');
     }
 
-    setSearchParams(searchParams);
+    setSearchParams(nextParams);
   };
   const handlePaginationChange = (page: number, pageSize: number) => {
-    searchParams.set('page', `${page}`);
-    searchParams.set('size', `${pageSize}`);
-    setSearchParams(searchParams);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('page', `${page}`);
+    nextParams.set('size', `${pageSize}`);
+    setSearchParams(nextParams);
   };
 
   const onMouseEnterRow = (rowId: any) => {
@@ -480,8 +511,29 @@ const Samples = () => {
   }, [task?.media_type]);
 
   const data = useMemo(() => {
-    return [...(preAnnotations ?? []), ...(samples ?? [])];
-  }, [preAnnotations, samples]);
+    const normalizedKeyword = keyword.toLowerCase();
+    const visiblePreAnnotations = (preAnnotations ?? []).filter((item) => {
+      if (stateFilter) {
+        return false;
+      }
+      return !normalizedKeyword || item.filename?.toLowerCase().includes(normalizedKeyword);
+    });
+    const result: (SampleResponse | PreAnnotationFileResponse)[] = [...visiblePreAnnotations, ...(samples ?? [])];
+    const [sortColumn, sortDirection] = sortParam.split(':');
+
+    if (sortColumn === 'filename' || sortColumn === 'updated_at') {
+      const direction = sortDirection === 'asc' ? 1 : -1;
+      result.sort((a, b) => {
+        const aFilename = 'file' in a ? a.file?.filename ?? '' : a.filename ?? '';
+        const bFilename = 'file' in b ? b.file?.filename ?? '' : b.filename ?? '';
+        const aValue = sortColumn === 'filename' ? aFilename : 'updated_at' in a ? a.updated_at ?? '' : '';
+        const bValue = sortColumn === 'filename' ? bFilename : 'updated_at' in b ? b.updated_at ?? '' : '';
+        return String(aValue).localeCompare(String(bValue), undefined, { numeric: true }) * direction;
+      });
+    }
+
+    return result;
+  }, [preAnnotations, samples, keyword, stateFilter, sortParam]);
 
   return (
     <FlexLayout flex="column" full gap="2rem">
@@ -495,6 +547,44 @@ const Samples = () => {
 
       <FlexLayout.Content scroll>
         <FlexLayout justify="space-between" flex="column" gap="1rem" padding="0 1.5rem 1.5rem">
+          <FlexLayout items="center" gap="0.75rem">
+            <Input.Search
+              allowClear
+              value={searchValue}
+              placeholder={t('searchFilename')}
+              onChange={(event) => {
+                const value = event.target.value;
+                setSearchValue(value);
+                if (!value && keyword) {
+                  updateFilters({ search: '', state: stateFilter });
+                }
+              }}
+              onSearch={(value) => updateFilters({ search: value, state: stateFilter })}
+              style={{ width: 280 }}
+            />
+            <Select
+              allowClear
+              value={stateFilter || undefined}
+              placeholder={t('annotationState')}
+              onChange={(value) => updateFilters({ search: keyword, state: value })}
+              options={[
+                { value: SampleState.DONE, label: t('annotated') },
+                { value: SampleState.NEW, label: t('new') },
+                { value: SampleState.SKIPPED, label: t('skipped') },
+              ]}
+              style={{ width: 160 }}
+            />
+            {(keyword || stateFilter) && (
+              <Button
+                onClick={() => {
+                  setSearchValue('');
+                  updateFilters({ search: '', state: '' });
+                }}
+              >
+                {t('resetFilter')}
+              </Button>
+            )}
+          </FlexLayout>
           <Table
             columns={columns}
             dataSource={data}

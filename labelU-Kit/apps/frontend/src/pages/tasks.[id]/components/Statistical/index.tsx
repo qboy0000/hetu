@@ -1,5 +1,5 @@
 import { UploadOutlined, SettingOutlined } from '@ant-design/icons';
-import { useNavigate, useRouteLoaderData } from 'react-router';
+import { useNavigate, useRouteLoaderData, useSearchParams } from 'react-router';
 import { Button } from 'antd';
 import _ from 'lodash-es';
 import styled from 'styled-components';
@@ -67,6 +67,19 @@ const Statistical = () => {
   const samples = routerLoaderData.samples;
 
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeState = searchParams.get('state');
+
+  const handleStatusFilter = (state?: string) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (!state || activeState === state) {
+      nextParams.delete('state');
+    } else {
+      nextParams.set('state', state);
+    }
+    nextParams.set('page', '1');
+    setSearchParams(nextParams);
+  };
 
   const handleGoAnnotation = () => {
     if (!samples || samples.data.length === 0) {
@@ -86,10 +99,34 @@ const Statistical = () => {
     <FlexLayout justify="space-between" items="center">
       <FlexLayout items="center" gap="3rem">
         <b>{t('dataOverview')}</b>
-        <TaskStatus status="done" count={stats.done} />
-        <TaskStatus status="new" count={stats.new} />
-        <TaskStatus status="skipped" count={stats.skipped} />
-        <TaskStatus count={stats.done! + stats.new! + stats.skipped!}>{t('total')}</TaskStatus>
+        <Button
+          type={activeState === 'DONE' ? 'link' : 'text'}
+          style={{ padding: 0, height: 'auto' }}
+          onClick={() => handleStatusFilter('DONE')}
+        >
+          <TaskStatus status="done" count={stats.done} />
+        </Button>
+        <Button
+          type={activeState === 'NEW' ? 'link' : 'text'}
+          style={{ padding: 0, height: 'auto' }}
+          onClick={() => handleStatusFilter('NEW')}
+        >
+          <TaskStatus status="new" count={stats.new} />
+        </Button>
+        <Button
+          type={activeState === 'SKIPPED' ? 'link' : 'text'}
+          style={{ padding: 0, height: 'auto' }}
+          onClick={() => handleStatusFilter('SKIPPED')}
+        >
+          <TaskStatus status="skipped" count={stats.skipped} />
+        </Button>
+        <Button
+          type={!activeState ? 'link' : 'text'}
+          style={{ padding: 0, height: 'auto' }}
+          onClick={() => handleStatusFilter()}
+        >
+          <TaskStatus count={stats.done! + stats.new! + stats.skipped!}>{t('total')}</TaskStatus>
+        </Button>
       </FlexLayout>
       <FlexLayout gap=".5rem">
         {isMeTheCreator && <CollaboratorPortal />}
