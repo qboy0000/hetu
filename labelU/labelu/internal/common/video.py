@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import shutil
 from pathlib import Path
@@ -25,33 +26,36 @@ async def _run(cmd: list[str]) -> tuple[int, str]:
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
-    _, stderr = await process.communicate()
-    return process.returncode or 0, stderr.decode("utf-8", errors="replace")
+    stdout, stderr = await process.communicate()
+    output = stderr if process.returncode else stdout
+    return process.returncode or 0, output.decode("utf-8", errors="replace")
 
 
-async def get_video_codec(path: Path) -> Optional[str]:
+async def _probe_video(path: Path) -> tuple[Optional[str], bool]:
     code, output = await _run(
         [
             "ffprobe",
             "-v", "error",
             "-select_streams", "v:0",
-            "-show_entries", "stream=codec_name",
-            "-of", "default=noprint_wrappers=1:nokey=1",
+            "-show_entries", "stream=codec_name:format=format_name",
+            "-of", "json",
             str(path),
         ]
     )
     if code != 0:
         raise RuntimeError(f"ffprobe failed: {output.strip()[-1000:]}")
-    lines = [line.strip() for line in output.splitlines() if line.strip()]
-    return lines[0].lower() if lines else None
+    info = json.loads(output)
+    streams = info.get("streams", [])
+    formats = info.get("format", {}).get("format_name", "").split(",")
+    return streams[0].get("codec_name") if streams else None, "mp4" in formats
 
 
 async def ensure_h264_video(
     path: Path, content_type: Optional[str] = None, filename: Optional[str] = None
 ) -> bool:
-    """Check the codec of an uploaded video and transcode it to H.264 MP4 in place.
+    """Normalize uploaded videos to H.264 MP4 in place.
 
-    Returns True when transcoding happened. Skips with a warning when ffmpeg or
+    Returns True after remuxing or transcoding. Skips with a warning when ffmpeg or
     ffprobe is unavailable so uploads are never blocked by a missing binary.
     """
     if not is_video_file(path, content_type, filename):
@@ -60,19 +64,22 @@ async def ensure_h264_video(
         logger.warning("ffmpeg/ffprobe not available, skip video transcoding: {}", path)
         return False
 
-    codec = await get_video_codec(path)
-    if codec is None or codec == "h264":
+    codec, is_mp4 = await _probe_video(path)
+    if codec is None or (codec == "h264" and is_mp4):
         return False
 
-    output_path = path.with_name(f"{path.stem}.h264{path.suffix or '.mp4'}")
+    video_options = ["-c:v", "copy"] if codec == "h264" else [
+        "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-preset", "veryfast", "-crf", "23",
+    ]
+    output_path = path.with_name(f"{path.name}.h264.mp4")
     try:
         code, stderr = await _run(
             [
                 "ffmpeg", "-y", "-v", "error",
                 "-i", str(path),
                 "-map", "0:v:0", "-map", "0:a?",
-                "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                "-preset", "veryfast", "-crf", "23",
+                *video_options,
                 "-c:a", "aac", "-movflags", "+faststart",
                 str(output_path),
             ]
@@ -86,5 +93,5 @@ async def ensure_h264_video(
         if output_path.exists():
             output_path.unlink()
 
-    logger.info("Video transcoded from {} to h264: {}", codec, path)
+    logger.info("Video normalized to H.264 MP4 (source codec={}): {}", codec, path)
     return True

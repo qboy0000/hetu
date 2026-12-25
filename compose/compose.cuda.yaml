@@ -15,13 +15,6 @@ services:
       - ../labelU/model_server/sam3/server.py:/app/server.py:ro
 
   yolo-train:
-    image: hetu-yolo-train-cuda:${TAG:-main}
-    build:
-      context: ../labelU/model_server/yolo_train
-      dockerfile: Dockerfile.cuda
-      args:
-        TAG: ${TAG:-main}
-    pull_policy: never
     shm_size: 2gb
     environment:
       LD_LIBRARY_PATH: /usr/local/nvidia/lib64
