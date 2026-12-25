@@ -146,11 +146,11 @@ jobs:
           OWNER: ${{ github.repository_owner }}
         run: |
           echo "::group::Downloaded digests"
-          for f in /tmp/digests/*; do
-            [ -f "$f" ] || continue
-            echo "$(basename "$f"): $(cat "$f")"
+          find /tmp/digests -type f -print | sort | while IFS= read -r f; do
+            echo "${f}: $(cat "$f")"
           done
           echo "::endgroup::"
+          find /tmp/digests -type f | grep -q . || { echo "::error::no digest files under /tmp/digests"; exit 1; }
 
           for REGISTRY in ghcr.io docker.cnb.cool; do
             if [ "$REGISTRY" = "ghcr.io" ]; then
@@ -162,10 +162,19 @@ jobs:
             fi
             IMAGE="${REGISTRY}/${REPO}/${NAME}"
             args=()
-            for f in /tmp/digests/*"-${SUFFIX}"; do
-              [ -f "$f" ] || continue
-              args+=("${IMAGE}@$(cat "$f")")
-            done
+            # 兼容两种产物结构：扁平 <name>-<arch>-<suffix>（内容含 sha256:...）
+            # 以及旧版 /<artifact>/<suffix>/<sha256_hex>（文件名为 digest）
+            while IFS= read -r f; do
+              digest="$(tr -d '[:space:]' < "$f")"
+              if [ -z "$digest" ]; then
+                digest="$(basename "$f")"
+              fi
+              case "$digest" in
+                sha256:*) ;;
+                *) digest="sha256:${digest}" ;;
+              esac
+              args+=("${IMAGE}@${digest}")
+            done < <(find /tmp/digests -type f | grep -E "(^|/|-)${SUFFIX}(/|$|-)" | sort)
             if [ "${#args[@]}" -ne 2 ]; then
               echo "::error::${SUFFIX}: expected 2 digests (amd64 + arm64), got ${#args[@]}"
               exit 1
