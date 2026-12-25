@@ -29,17 +29,8 @@ jobs:
             context: ./labelU/model_server/yolo_train
 
     steps:
-      # sam3-src.tar.gz 走 Git LFS，必须开启 lfs 才能拿到真实文件
-      - name: Checkout (with LFS)
+      - name: Checkout
         uses: actions/checkout@v4
-        with:
-          lfs: true
-
-      # 与 build_docker.sh 一致，用分支名作 tag；斜杠替换为 - 避免非法 tag
-      - name: Resolve version
-        id: version
-        shell: bash
-        run: echo "value=${GITHUB_REF_NAME//\//-}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -59,17 +50,45 @@ jobs:
           username: cnb
           password: ${{ secrets.CNB_TOKEN }}
 
-      - name: Build and push ${{ matrix.name }} (${{ matrix.arch }})
+      # 按 digest 推送，不打带 arch 的 tag
+      - name: Build by digest (GHCR) ${{ matrix.name }} (${{ matrix.arch }})
+        id: build-ghcr
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
           platforms: linux/${{ matrix.arch }}
           push: true
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/hetu/${{ matrix.name }}:${{ steps.version.outputs.value }}-${{ matrix.arch }}
-            docker.cnb.cool/qboy0/hetu/${{ matrix.name }}:${{ steps.version.outputs.value }}-${{ matrix.arch }}
+          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/hetu/${{ matrix.name }},push-by-digest=true,name-canonical=true
           cache-from: type=gha,scope=${{ matrix.name }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}-${{ matrix.arch }}
+
+      - name: Build by digest (CNB) ${{ matrix.name }} (${{ matrix.arch }})
+        id: build-cnb
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/${{ matrix.arch }}
+          push: true
+          outputs: type=image,name=docker.cnb.cool/qboy0/hetu/${{ matrix.name }},push-by-digest=true,name-canonical=true
+          cache-from: type=gha,scope=${{ matrix.name }}-${{ matrix.arch }}
+
+      - name: Export digests
+        shell: bash
+        env:
+          GHCR_DIGEST: ${{ steps.build-ghcr.outputs.digest }}
+          CNB_DIGEST: ${{ steps.build-cnb.outputs.digest }}
+        run: |
+          mkdir -p /tmp/digests/ghcr /tmp/digests/cnb
+          touch "/tmp/digests/ghcr/${GHCR_DIGEST#sha256:}"
+          touch "/tmp/digests/cnb/${CNB_DIGEST#sha256:}"
+
+      - name: Upload digests
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.name }}-${{ matrix.arch }}
+          path: /tmp/digests/*
+          retention-days: 1
+          if-no-files-found: error
 
   manifest:
     needs: build
@@ -84,10 +103,18 @@ jobs:
           - name: yolo-train
 
     steps:
+      # 与 build_docker.sh 一致，用分支名作 tag；斜杠替换为 - 避免非法 tag
       - name: Resolve version
         id: version
         shell: bash
         run: echo "value=${GITHUB_REF_NAME//\//-}" >> "$GITHUB_OUTPUT"
+
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          pattern: digests-${{ matrix.name }}-*
+          path: /tmp/digests
+          merge-multiple: true
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -106,17 +133,26 @@ jobs:
           username: cnb
           password: ${{ secrets.CNB_TOKEN }}
 
-      - name: Merge multi-arch manifest for ${{ matrix.name }}
+      - name: Create multi-arch manifest for ${{ matrix.name }}
         shell: bash
         env:
           TAG: ${{ steps.version.outputs.value }}
           NAME: ${{ matrix.name }}
           OWNER: ${{ github.repository_owner }}
         run: |
-          for REPO in "ghcr.io/${OWNER}/hetu" "docker.cnb.cool/qboy0/hetu"; do
-            IMAGE="${REPO}/${NAME}"
-            docker buildx imagetools create \
-              -t "${IMAGE}:${TAG}" \
-              "${IMAGE}:${TAG}-amd64" \
-              "${IMAGE}:${TAG}-arm64"
+          for REGISTRY in ghcr.io docker.cnb.cool; do
+            if [ "$REGISTRY" = "ghcr.io" ]; then
+              REPO="${OWNER}/hetu"
+              DIGEST_DIR="/tmp/digests/ghcr"
+            else
+              REPO="qboy0/hetu"
+              DIGEST_DIR="/tmp/digests/cnb"
+            fi
+            IMAGE="${REGISTRY}/${REPO}/${NAME}"
+            args=()
+            for f in "${DIGEST_DIR}"/*; do
+              args+=("${IMAGE}@sha256:$(basename "$f")")
+            done
+            docker buildx imagetools create -t "${IMAGE}:${TAG}" "${args[@]}"
+            docker buildx imagetools inspect "${IMAGE}:${TAG}"
           done
