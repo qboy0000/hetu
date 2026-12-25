@@ -12,10 +12,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # 原生架构构建：Node 22 + pnpm 在 QEMU 模拟 arm64 下会触发 SIGILL (exit 132)
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
+        arch: [amd64, arm64]
         include:
           - name: labelu
             context: ./labelU
@@ -39,9 +41,6 @@ jobs:
         shell: bash
         run: echo "value=${GITHUB_REF_NAME//\//-}" >> "$GITHUB_OUTPUT"
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -60,14 +59,64 @@ jobs:
           username: cnb
           password: ${{ secrets.CNB_TOKEN }}
 
-      - name: Build and push ${{ matrix.name }}
+      - name: Build and push ${{ matrix.name }} (${{ matrix.arch }})
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/${{ matrix.arch }}
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/hetu/${{ matrix.name }}:${{ steps.version.outputs.value }}
-            docker.cnb.cool/qboy0/hetu/${{ matrix.name }}:${{ steps.version.outputs.value }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+            ghcr.io/${{ github.repository_owner }}/hetu/${{ matrix.name }}:${{ steps.version.outputs.value }}-${{ matrix.arch }}
+            docker.cnb.cool/qboy0/hetu/${{ matrix.name }}:${{ steps.version.outputs.value }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=${{ matrix.name }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}-${{ matrix.arch }}
+
+  manifest:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: labelu
+          - name: frontend
+          - name: sam3
+          - name: yolo-train
+
+    steps:
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: echo "value=${GITHUB_REF_NAME//\//-}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Login to CNB
+        uses: docker/login-action@v3
+        with:
+          registry: docker.cnb.cool
+          username: cnb
+          password: ${{ secrets.CNB_TOKEN }}
+
+      - name: Merge multi-arch manifest for ${{ matrix.name }}
+        shell: bash
+        env:
+          TAG: ${{ steps.version.outputs.value }}
+          NAME: ${{ matrix.name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          for REPO in "ghcr.io/${OWNER}/hetu" "docker.cnb.cool/qboy0/hetu"; do
+            IMAGE="${REPO}/${NAME}"
+            docker buildx imagetools create \
+              -t "${IMAGE}:${TAG}" \
+              "${IMAGE}:${TAG}-amd64" \
+              "${IMAGE}:${TAG}-arm64"
+          done
