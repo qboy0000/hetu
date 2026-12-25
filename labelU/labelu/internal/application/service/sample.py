@@ -245,6 +245,8 @@ async def list_by(
         task = crud_task.get(db=db, task_id=task_id)
         if task is not None:
             assert_task_access(task, current_user)
+    # Older clients send filename instead of search.
+    search = search or filename
     samples = crud_sample.list_by(
         db=db,
         task_id=task_id,
@@ -255,10 +257,9 @@ async def list_by(
         sorting=sorting,
         search=search,
         state=state,
-        filename=filename,
     )
 
-    total = crud_sample.count(db=db, task_id=task_id, search=search, state=state,filename=filename)
+    total = crud_sample.count(db=db, task_id=task_id, search=search, state=state)
 
     # response
     return [
