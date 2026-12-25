@@ -38,6 +38,17 @@ def _build_keyset_predicate(sort_keys, anchor_values, is_before: bool):
     return or_(*branches) if branches else None
 
 
+def _sample_filters(task_id: Union[int, None], filename: Union[str, None]):
+    filters = [TaskSample.deleted_at.is_(None)]
+    if task_id is not None:
+        filters.append(TaskSample.task_id == task_id)
+    if filename and filename.strip():
+        filters.append(TaskSample.file.has(
+            func.lower(TaskAttachment.filename).contains(filename.strip().lower(), autoescape=True)
+        ))
+    return filters
+
+
 def list_by(
     db: Session,
     task_id: Union[int, None],

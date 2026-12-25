@@ -239,6 +239,7 @@ async def list_by(
     search: Union[str, None],
     state: Union[str, None],
     current_user: User,
+    filename: Union[str, None] = None,
 ) -> Tuple[List[SampleResponse], int]:
     if task_id is not None:
         task = crud_task.get(db=db, task_id=task_id)
@@ -254,9 +255,10 @@ async def list_by(
         sorting=sorting,
         search=search,
         state=state,
+        filename=filename,
     )
 
-    total = crud_sample.count(db=db, task_id=task_id, search=search, state=state)
+    total = crud_sample.count(db=db, task_id=task_id, search=search, state=state,filename=filename)
 
     # response
     return [

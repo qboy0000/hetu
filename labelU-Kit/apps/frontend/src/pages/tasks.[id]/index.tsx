@@ -459,6 +459,7 @@ const Samples = () => {
 
   const rowSelection: TableProps<SampleResponse>['rowSelection'] = {
     columnWidth: 58,
+    selectedRowKeys: selectedSampleIds,
     onChange: (selectedKeys) => {
       setSelectedSampleIds(selectedKeys);
     },
@@ -520,6 +521,23 @@ const Samples = () => {
       document.removeEventListener('play', handleOnPlay, true);
     };
   }, [task?.media_type]);
+
+  const filename = searchParams.get('filename') ?? '';
+  const handleSearch = (value: string) => {
+    const params = new URLSearchParams(searchParams);
+    const keyword = value.trim();
+    if (keyword) {
+      params.set('filename', keyword);
+    } else {
+      params.delete('filename');
+    }
+    params.set('page', '1');
+    setSearchParams(params);
+  };
+
+  useEffect(() => {
+    setSelectedSampleIds([]);
+  }, [filename, taskId]);
 
   const data = useMemo(() => {
     const normalizedKeyword = keyword.toLowerCase();
