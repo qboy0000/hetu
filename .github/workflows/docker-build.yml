@@ -12,13 +12,15 @@ permissions:
 
 jobs:
   build:
+    name: build (${{ matrix.target.name }} / ${{ matrix.arch }})
     # 原生架构构建：Node 22 + pnpm 在 QEMU 模拟 arm64 下会触发 SIGILL (exit 132)
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
         arch: [amd64, arm64]
-        include:
+        # 必须用对象列表做笛卡尔积；用 include 追加新字段时后一项会覆盖前一项，只会构建最后一个镜像
+        target:
           - name: labelu
             context: ./labelU
           - name: frontend
@@ -51,33 +53,33 @@ jobs:
           password: ${{ secrets.CNB_TOKEN }}
 
       # 按 digest 推送，不打带 arch 的 tag
-      - name: Build by digest (GHCR) ${{ matrix.name }} (${{ matrix.arch }})
+      - name: Build by digest (GHCR) ${{ matrix.target.name }} (${{ matrix.arch }})
         id: build-ghcr
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.context }}
+          context: ${{ matrix.target.context }}
           platforms: linux/${{ matrix.arch }}
           push: true
-          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/hetu/${{ matrix.name }},push-by-digest=true,name-canonical=true
-          cache-from: type=gha,scope=${{ matrix.name }}-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}-${{ matrix.arch }}
+          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/hetu/${{ matrix.target.name }},push-by-digest=true,name-canonical=true
+          cache-from: type=gha,scope=${{ matrix.target.name }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target.name }}-${{ matrix.arch }}
 
-      - name: Build by digest (CNB) ${{ matrix.name }} (${{ matrix.arch }})
+      - name: Build by digest (CNB) ${{ matrix.target.name }} (${{ matrix.arch }})
         id: build-cnb
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.context }}
+          context: ${{ matrix.target.context }}
           platforms: linux/${{ matrix.arch }}
           push: true
-          outputs: type=image,name=docker.cnb.cool/qboy0/hetu/${{ matrix.name }},push-by-digest=true,name-canonical=true
-          cache-from: type=gha,scope=${{ matrix.name }}-${{ matrix.arch }}
+          outputs: type=image,name=docker.cnb.cool/qboy0/hetu/${{ matrix.target.name }},push-by-digest=true,name-canonical=true
+          cache-from: type=gha,scope=${{ matrix.target.name }}-${{ matrix.arch }}
 
       - name: Export digests
         shell: bash
         env:
           GHCR_DIGEST: ${{ steps.build-ghcr.outputs.digest }}
           CNB_DIGEST: ${{ steps.build-cnb.outputs.digest }}
-          NAME: ${{ matrix.name }}
+          NAME: ${{ matrix.target.name }}
           ARCH: ${{ matrix.arch }}
         run: |
           [ -n "${GHCR_DIGEST}" ] || { echo "::error::empty GHCR digest"; exit 1; }
@@ -90,7 +92,7 @@ jobs:
       - name: Upload digests
         uses: actions/upload-artifact@v4
         with:
-          name: digests-${{ matrix.name }}-${{ matrix.arch }}
+          name: digests-${{ matrix.target.name }}-${{ matrix.arch }}
           path: /tmp/digests/
           retention-days: 1
           if-no-files-found: error
