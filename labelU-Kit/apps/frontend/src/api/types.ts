@@ -193,6 +193,7 @@ export interface ListByApiV1TasksGetParams {
 
 export interface ListByApiV1TasksTaskIdSamplesGetParams {
   task_id: number;
+  filename?: string;
   after?: number;
   before?: number;
   page?: number;

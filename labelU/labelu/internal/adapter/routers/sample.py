@@ -85,6 +85,7 @@ async def list_by(
     before: Union[int, None] = Query(default=None, gt=0),
     page: Union[int, None] = Query(default=None, ge=0),
     size: Union[int, None] = 100,
+    filename: Union[str, None] = None,
     sort: Union[str, None] = Query(
         default=None,
         pattern=r"^(annotated_count|state|inner_id|updated_at):(desc|asc)"
@@ -113,6 +114,7 @@ async def list_by(
         page=page,
         size=size,
         sorting=sort,
+        filename=filename,
         current_user=current_user,
     )
 

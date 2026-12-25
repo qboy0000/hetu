@@ -96,6 +96,7 @@
   "new": "未标注",
   "total": "总计",
   "dataOverview": "数据总览",
+  "searchByFilename": "按文件名搜索",
   "taskConfig": "任务配置",
   "uploadData": "数据导入",
   "taskTip": "任务提示",

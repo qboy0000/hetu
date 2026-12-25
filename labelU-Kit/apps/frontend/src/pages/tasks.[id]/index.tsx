@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useRevalidator, useRouteLoaderData, useSearchParams } from 'react-router-dom';
 import type { ColumnsType, TableProps } from 'antd/es/table';
-import { Table, Pagination, Button, Popconfirm, Tag, Tooltip, Avatar, Popover, Progress, message } from 'antd';
+import { Table, Pagination, Button, Input, Popconfirm, Tag, Tooltip, Avatar, Popover, Progress, message } from 'antd';
 import { VideoCard, FlexLayout } from '@labelu/components-react';
 import _ from 'lodash-es';
 import formatter from '@labelu/formatter';
@@ -407,6 +407,7 @@ const Samples = () => {
 
   const rowSelection: TableProps<SampleResponse>['rowSelection'] = {
     columnWidth: 58,
+    selectedRowKeys: selectedSampleIds,
     onChange: (selectedKeys) => {
       setSelectedSampleIds(selectedKeys);
     },
@@ -479,9 +480,29 @@ const Samples = () => {
     };
   }, [task?.media_type]);
 
+  const filename = searchParams.get('filename') ?? '';
+  const handleSearch = (value: string) => {
+    const params = new URLSearchParams(searchParams);
+    const keyword = value.trim();
+    if (keyword) {
+      params.set('filename', keyword);
+    } else {
+      params.delete('filename');
+    }
+    params.set('page', '1');
+    setSearchParams(params);
+  };
+
+  useEffect(() => {
+    setSelectedSampleIds([]);
+  }, [filename, taskId]);
+
   const data = useMemo(() => {
-    return [...(preAnnotations ?? []), ...(samples ?? [])];
-  }, [preAnnotations, samples]);
+    const files = (preAnnotations ?? []).filter((file: PreAnnotationFileResponse) =>
+      (file.filename ?? '').toLowerCase().includes(filename.toLowerCase()),
+    );
+    return [...files, ...(samples ?? [])];
+  }, [preAnnotations, samples, filename]);
 
   return (
     <FlexLayout flex="column" full gap="2rem">
@@ -495,6 +516,15 @@ const Samples = () => {
 
       <FlexLayout.Content scroll>
         <FlexLayout justify="space-between" flex="column" gap="1rem" padding="0 1.5rem 1.5rem">
+          <Input.Search
+            key={filename}
+            allowClear
+            defaultValue={filename}
+            placeholder={t('searchByFilename')}
+            aria-label={t('searchByFilename')}
+            onSearch={handleSearch}
+            style={{ width: 320, maxWidth: '100%' }}
+          />
           <Table
             columns={columns}
             dataSource={data}
