@@ -77,16 +77,21 @@ jobs:
         env:
           GHCR_DIGEST: ${{ steps.build-ghcr.outputs.digest }}
           CNB_DIGEST: ${{ steps.build-cnb.outputs.digest }}
+          NAME: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          mkdir -p /tmp/digests/ghcr /tmp/digests/cnb
-          touch "/tmp/digests/ghcr/${GHCR_DIGEST#sha256:}"
-          touch "/tmp/digests/cnb/${CNB_DIGEST#sha256:}"
+          [ -n "${GHCR_DIGEST}" ] || { echo "::error::empty GHCR digest"; exit 1; }
+          [ -n "${CNB_DIGEST}" ] || { echo "::error::empty CNB digest"; exit 1; }
+          mkdir -p /tmp/digests
+          printf '%s\n' "${GHCR_DIGEST}" > "/tmp/digests/${NAME}-${ARCH}-ghcr"
+          printf '%s\n' "${CNB_DIGEST}" > "/tmp/digests/${NAME}-${ARCH}-cnb"
+          ls -l /tmp/digests
 
       - name: Upload digests
         uses: actions/upload-artifact@v4
         with:
           name: digests-${{ matrix.name }}-${{ matrix.arch }}
-          path: /tmp/digests/*
+          path: /tmp/digests/
           retention-days: 1
           if-no-files-found: error
 
@@ -140,19 +145,31 @@ jobs:
           NAME: ${{ matrix.name }}
           OWNER: ${{ github.repository_owner }}
         run: |
+          echo "::group::Downloaded digests"
+          for f in /tmp/digests/*; do
+            [ -f "$f" ] || continue
+            echo "$(basename "$f"): $(cat "$f")"
+          done
+          echo "::endgroup::"
+
           for REGISTRY in ghcr.io docker.cnb.cool; do
             if [ "$REGISTRY" = "ghcr.io" ]; then
               REPO="${OWNER}/hetu"
-              DIGEST_DIR="/tmp/digests/ghcr"
+              SUFFIX="ghcr"
             else
               REPO="qboy0/hetu"
-              DIGEST_DIR="/tmp/digests/cnb"
+              SUFFIX="cnb"
             fi
             IMAGE="${REGISTRY}/${REPO}/${NAME}"
             args=()
-            for f in "${DIGEST_DIR}"/*; do
-              args+=("${IMAGE}@sha256:$(basename "$f")")
+            for f in /tmp/digests/*"-${SUFFIX}"; do
+              [ -f "$f" ] || continue
+              args+=("${IMAGE}@$(cat "$f")")
             done
+            if [ "${#args[@]}" -ne 2 ]; then
+              echo "::error::${SUFFIX}: expected 2 digests (amd64 + arm64), got ${#args[@]}"
+              exit 1
+            fi
             docker buildx imagetools create -t "${IMAGE}:${TAG}" "${args[@]}"
             docker buildx imagetools inspect "${IMAGE}:${TAG}"
           done
