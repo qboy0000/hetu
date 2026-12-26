@@ -12,11 +12,15 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    name: build (${{ matrix.target.name }} / ${{ matrix.arch }})
+    # 原生架构构建：Node 22 + pnpm 在 QEMU 模拟 arm64 下会触发 SIGILL (exit 132)
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
+        arch: [amd64, arm64]
+        # 必须用对象列表做笛卡尔积；用 include 追加新字段时后一项会覆盖前一项，只会构建最后一个镜像
+        target:
           - name: labelu
             context: ./labelU
           - name: frontend
@@ -27,20 +31,8 @@ jobs:
             context: ./labelU/model_server/yolo_train
 
     steps:
-      # sam3-src.tar.gz 走 Git LFS，必须开启 lfs 才能拿到真实文件
-      - name: Checkout (with LFS)
+      - name: Checkout
         uses: actions/checkout@v4
-        with:
-          lfs: true
-
-      # 与 build_docker.sh 一致，用分支名作 tag；斜杠替换为 - 避免非法 tag
-      - name: Resolve version
-        id: version
-        shell: bash
-        run: echo "value=${GITHUB_REF_NAME//\//-}" >> "$GITHUB_OUTPUT"
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -60,14 +52,135 @@ jobs:
           username: cnb
           password: ${{ secrets.CNB_TOKEN }}
 
-      - name: Build and push ${{ matrix.name }}
+      # 按 digest 推送，不打带 arch 的 tag
+      - name: Build by digest (GHCR) ${{ matrix.target.name }} (${{ matrix.arch }})
+        id: build-ghcr
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.context }}
-          platforms: linux/amd64,linux/arm64
+          context: ${{ matrix.target.context }}
+          platforms: linux/${{ matrix.arch }}
           push: true
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/hetu/${{ matrix.name }}:${{ steps.version.outputs.value }}
-            docker.cnb.cool/qboy0/hetu/${{ matrix.name }}:${{ steps.version.outputs.value }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/hetu/${{ matrix.target.name }},push-by-digest=true,name-canonical=true
+          cache-from: type=gha,scope=${{ matrix.target.name }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target.name }}-${{ matrix.arch }}
+
+      - name: Build by digest (CNB) ${{ matrix.target.name }} (${{ matrix.arch }})
+        id: build-cnb
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.target.context }}
+          platforms: linux/${{ matrix.arch }}
+          push: true
+          outputs: type=image,name=docker.cnb.cool/qboy0/hetu/${{ matrix.target.name }},push-by-digest=true,name-canonical=true
+          cache-from: type=gha,scope=${{ matrix.target.name }}-${{ matrix.arch }}
+
+      - name: Export digests
+        shell: bash
+        env:
+          GHCR_DIGEST: ${{ steps.build-ghcr.outputs.digest }}
+          CNB_DIGEST: ${{ steps.build-cnb.outputs.digest }}
+          NAME: ${{ matrix.target.name }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          [ -n "${GHCR_DIGEST}" ] || { echo "::error::empty GHCR digest"; exit 1; }
+          [ -n "${CNB_DIGEST}" ] || { echo "::error::empty CNB digest"; exit 1; }
+          mkdir -p /tmp/digests
+          printf '%s\n' "${GHCR_DIGEST}" > "/tmp/digests/${NAME}-${ARCH}-ghcr"
+          printf '%s\n' "${CNB_DIGEST}" > "/tmp/digests/${NAME}-${ARCH}-cnb"
+          ls -l /tmp/digests
+
+      - name: Upload digests
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.target.name }}-${{ matrix.arch }}
+          path: /tmp/digests/
+          retention-days: 1
+          if-no-files-found: error
+
+  manifest:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: labelu
+          - name: frontend
+          - name: sam3
+          - name: yolo-train
+
+    steps:
+      # 与 build_docker.sh 一致，用分支名作 tag；斜杠替换为 - 避免非法 tag
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: echo "value=${GITHUB_REF_NAME//\//-}" >> "$GITHUB_OUTPUT"
+
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          pattern: digests-${{ matrix.name }}-*
+          path: /tmp/digests
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Login to CNB
+        uses: docker/login-action@v3
+        with:
+          registry: docker.cnb.cool
+          username: cnb
+          password: ${{ secrets.CNB_TOKEN }}
+
+      - name: Create multi-arch manifest for ${{ matrix.name }}
+        shell: bash
+        env:
+          TAG: ${{ steps.version.outputs.value }}
+          NAME: ${{ matrix.name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          echo "::group::Downloaded digests"
+          find /tmp/digests -type f -print | sort | while IFS= read -r f; do
+            echo "${f}: $(cat "$f")"
+          done
+          echo "::endgroup::"
+          find /tmp/digests -type f | grep -q . || { echo "::error::no digest files under /tmp/digests"; exit 1; }
+
+          for REGISTRY in ghcr.io docker.cnb.cool; do
+            if [ "$REGISTRY" = "ghcr.io" ]; then
+              REPO="${OWNER}/hetu"
+              SUFFIX="ghcr"
+            else
+              REPO="qboy0/hetu"
+              SUFFIX="cnb"
+            fi
+            IMAGE="${REGISTRY}/${REPO}/${NAME}"
+            args=()
+            # 兼容两种产物结构：扁平 <name>-<arch>-<suffix>（内容含 sha256:...）
+            # 以及旧版 /<artifact>/<suffix>/<sha256_hex>（文件名为 digest）
+            while IFS= read -r f; do
+              digest="$(tr -d '[:space:]' < "$f")"
+              if [ -z "$digest" ]; then
+                digest="$(basename "$f")"
+              fi
+              case "$digest" in
+                sha256:*) ;;
+                *) digest="sha256:${digest}" ;;
+              esac
+              args+=("${IMAGE}@${digest}")
+            done < <(find /tmp/digests -type f | grep -E "(^|/|-)${SUFFIX}(/|$|-)" | sort)
+            if [ "${#args[@]}" -ne 2 ]; then
+              echo "::error::${SUFFIX}: expected 2 digests (amd64 + arm64), got ${#args[@]}"
+              exit 1
+            fi
+            docker buildx imagetools create -t "${IMAGE}:${TAG}" "${args[@]}"
+            docker buildx imagetools inspect "${IMAGE}:${TAG}"
+          done
