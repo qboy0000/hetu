@@ -76,7 +76,7 @@ const Users = () => {
       );
     } else {
       createMutation.mutate(
-        { username: values.username, password: values.password },
+        { username: values.username, email: values.email || undefined, password: values.password },
         {
           onSuccess: () => {
             message.success(t('userCreated'));
@@ -89,9 +89,15 @@ const Users = () => {
 
   const columns = [
     {
-      title: t('email'),
+      title: t('account'),
       dataIndex: 'username',
       key: 'username',
+    },
+    {
+      title: t('email'),
+      dataIndex: 'email',
+      key: 'email',
+      render: (email?: string | null) => email || '—',
     },
     {
       title: t('actions'),

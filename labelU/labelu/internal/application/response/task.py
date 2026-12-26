@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from typing import Union
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 
 from labelu.internal.application.response.base import UserResp
 
@@ -49,4 +49,4 @@ class TaskResponseWithStatics(TaskResponse):
 
 class User(BaseModel):
     id: Union[int, None] = None
-    username: Union[EmailStr, None] = None
+    username: Union[str, None] = None

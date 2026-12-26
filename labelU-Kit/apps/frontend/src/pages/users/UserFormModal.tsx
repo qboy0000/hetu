@@ -6,6 +6,7 @@ import type { UserResponse } from '@/api/types';
 
 export interface UserFormValues {
   username: string;
+  email?: string;
   password: string;
   confirmPassword: string;
 }
@@ -49,21 +50,16 @@ const UserFormModal = ({ open, mode, user, onCancel, onSubmit, loading }: UserFo
       width={480}
     >
       <Form form={form} layout="vertical" autoComplete="off">
+        <Form.Item
+          name="username"
+          label={t('account')}
+          rules={[{ required: true, whitespace: true, message: t('accountPlease') }]}
+        >
+          <Input placeholder={t('account')} disabled={!isCreate} maxLength={50} />
+        </Form.Item>
         {isCreate && (
-          <Form.Item
-            name="username"
-            label={t('email')}
-            rules={[
-              { required: true, message: t('emailPlease') },
-              { type: 'email', message: t('emailFormatPlease') },
-            ]}
-          >
-            <Input placeholder={t('email')} />
-          </Form.Item>
-        )}
-        {!isCreate && (
-          <Form.Item label={t('email')}>
-            <Input value={user?.username} disabled />
+          <Form.Item name="email" label={t('email')} rules={[{ type: 'email', message: t('emailFormatPlease') }]}>
+            <Input placeholder={t('email')} maxLength={254} />
           </Form.Item>
         )}
         <Form.Item

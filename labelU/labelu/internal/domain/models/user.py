@@ -11,6 +11,7 @@ class User(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True, index=True)
     username = Column(String(50), unique=True, index=True)
+    email = Column(String(254), nullable=True)
     hashed_password = Column(String(255))
     created_at = Column(
         DateTime(timezone=True), default=datetime.now, comment="Time a task was created"

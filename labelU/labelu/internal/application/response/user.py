@@ -1,8 +1,9 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 
 class UserResponse(BaseModel):
     id: int
-    username: EmailStr
+    username: str
+    email: str | None = None
 
 
 class LoginResponse(BaseModel):

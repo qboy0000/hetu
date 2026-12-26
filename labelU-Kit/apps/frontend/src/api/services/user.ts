@@ -42,7 +42,7 @@ export async function getUsers(params: GetUsersApiV1UsersGetParams): Promise<Lis
 }
 
 export async function createUser(params: CreateUserCommand): Promise<OkResponse<UserResponse>> {
-  return await request.post('/v1/users', params);
+  return await request.post('/v1/users/signup', params);
 }
 
 export async function deleteUser(userId: number): Promise<OkRespCommonDataResp> {

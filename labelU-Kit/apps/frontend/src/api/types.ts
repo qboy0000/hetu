@@ -27,14 +27,10 @@ export interface UserResponse {
   id?: number;
   /** Username */
   username?: string;
+  email?: string | null;
 }
 
-export interface CreateUserCommand {
-  /** Username (email) */
-  username: string;
-  /** Password */
-  password: string;
-}
+export type CreateUserCommand = SignupCommand;
 
 export interface ResetPasswordCommand {
   /** New password */
@@ -379,6 +375,7 @@ export enum SampleState {
 export interface SignupCommand {
   /** Username */
   username: string;
+  email?: string;
   /** Password */
   password: string;
 }
@@ -388,6 +385,7 @@ export interface SignupResponse {
   id: number;
   /** Username */
   username: string;
+  email?: string | null;
 }
 
 export interface TaskResponse {

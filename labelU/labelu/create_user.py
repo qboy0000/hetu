@@ -8,12 +8,12 @@ Running it again with an existing username is safe: it skips instead of failing.
 
 Run from source tree:
     cd labelU
-    python -m labelu.create_user -u admin@example.com -p 'your-pass'
+    python -m labelu.create_user -u admin --email admin@example.com -p 'your-pass'
     python -m labelu.create_user            # interactive prompt
 
 Run inside the Docker container:
     docker compose exec -e DATABASE_URL='mysql://labelu:labelupass@mysql:3306/labeludb' \\
-        labelu python -m labelu.create_user -u admin@example.com -p 'your-pass'
+        labelu python -m labelu.create_user -u admin --email admin@example.com -p 'your-pass'
 
 Environment:
     DATABASE_URL   same as the server. Defaults to the server's SQLite path.
@@ -23,6 +23,7 @@ import argparse
 import getpass
 import sys
 
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from labelu.internal.common.config import settings
@@ -30,6 +31,7 @@ from labelu.internal.common.db import SessionLocal, init_tables, begin_transacti
 from labelu.internal.common.security import get_password_hash
 from labelu.alembic_labelu.run_migrate import run_db_migrations
 from labelu.internal.adapter.persistence import crud_user
+from labelu.internal.application.command.user import SignupCommand
 from labelu.internal.domain.models.user import User
 
 
@@ -37,9 +39,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Create the first hetu user (registration is disabled in the UI)."
     )
-    parser.add_argument(
-        "-u", "--username", help="Login email/username, e.g. admin@example.com"
-    )
+    parser.add_argument("-u", "--username", help="Login account, e.g. admin")
+    parser.add_argument("--email", help="Optional contact email address")
     parser.add_argument(
         "-p", "--password",
         help="Password (6-18 chars). Prefer interactive input to avoid shell history.",
@@ -50,17 +51,18 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     args = build_parser().parse_args()
 
-    username = args.username or input("Username (email): ").strip()
+    username = args.username or input("Username: ")
     password = args.password
     if password is None:
         password = getpass.getpass("Password (6-18 chars): ")
 
-    if not username:
-        print("ERROR: username must not be empty.", file=sys.stderr)
+    try:
+        cmd = SignupCommand(username=username, email=args.email, password=password)
+    except ValidationError as exc:
+        for error in exc.errors():
+            print(f"ERROR: {error['loc'][0]}: {error['msg']}", file=sys.stderr)
         return 1
-    if len(password) < 6 or len(password) > 18:
-        print("ERROR: password length must be between 6 and 18 characters.", file=sys.stderr)
-        return 1
+    username = cmd.username
 
     print(f"Database: {settings.DATABASE_URL}")
     init_tables()
@@ -76,7 +78,7 @@ def main() -> int:
         with begin_transaction(db):
             user = crud_user.create(
                 db,
-                User(username=username, hashed_password=get_password_hash(password)),
+                User(username=username, email=cmd.email, hashed_password=get_password_hash(password)),
             )
 
         print(f"Created user: id={user.id} username={user.username}")

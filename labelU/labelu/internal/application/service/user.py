@@ -37,12 +37,13 @@ async def signup(db: Session, cmd: SignupCommand) -> UserResponse:
             db,
             User(
                 username=cmd.username,
+                email=cmd.email,
                 hashed_password=get_password_hash(cmd.password),
             ),
         )
 
     # response
-    return UserResponse(id=user.id, username=user.username)
+    return UserResponse(id=user.id, username=user.username, email=user.email)
 
 async def list_by(db: Session, page: int, size: int, username: str = None) -> Tuple[List[UserResponse], int]:
     # get all users
@@ -50,7 +51,7 @@ async def list_by(db: Session, page: int, size: int, username: str = None) -> Tu
 
     # response
     return [
-        UserResponse(id=user.id, username=user.username)
+        UserResponse(id=user.id, username=user.username, email=user.email)
         for user in users
     ], total
 

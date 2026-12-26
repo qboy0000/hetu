@@ -51,6 +51,7 @@ async def get_me(
     return OkResp[UserResponse](data=UserResponse(
         id=current_user.id,
         username=current_user.username,
+        email=current_user.email,
     ))
 
 @router.post(

@@ -1,12 +1,12 @@
 import type { FormProps } from 'antd';
 import { Input, Form } from 'antd';
+import { UserOutlined } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
 import { FlexLayout } from '@labelu/components-react';
 import { useTranslation } from '@labelu/i18n';
 import { useEffect } from 'react';
 
 import { login } from '@/api/services/user';
-import { ReactComponent as EmailIcon } from '@/assets/svg/email.svg';
 import { ReactComponent as PasswordIcon } from '@/assets/svg/password.svg';
 import LanguageSwitcher from '@/components/LangSwitcher';
 import useMe from '@/hooks/useMe';
@@ -54,12 +54,9 @@ const LoginPage = () => {
             <h1>{t('login')}</h1>
             <Form.Item
               name="username"
-              rules={[
-                { required: true, message: t('emailPlease') },
-                { type: 'email', message: t('emailFormatPlease') },
-              ]}
+              rules={[{ required: true, whitespace: true, message: t('accountPlease') }]}
             >
-              <Input placeholder={t('email')} prefix={<EmailIcon />} onPressEnter={handleSubmit} />
+              <Input placeholder={t('account')} prefix={<UserOutlined />} onPressEnter={handleSubmit} />
             </Form.Item>
             <Form.Item
               name="password"

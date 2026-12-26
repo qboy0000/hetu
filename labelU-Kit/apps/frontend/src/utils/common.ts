@@ -58,7 +58,7 @@ const commonController = {
         result.tag = true;
         switch (key) {
           case 'username':
-            result.key = '请填写邮箱';
+            result.key = '请填写账号';
             break;
           case 'password':
             result.key = '请填写密码';
