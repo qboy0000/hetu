@@ -246,6 +246,7 @@ export default function AttributeConfiguration({ onClose, visible, value, onChan
     <StyledDrawer
       open={visible}
       title={t('attributesConfig')}
+      extra={isValueEmpty && <Button onClick={() => ref.current?.importCategories()}>{t('importCsv')}</Button>}
       width={600}
       onClose={handleClose}
       footer={isValueEmpty ? null : footer}

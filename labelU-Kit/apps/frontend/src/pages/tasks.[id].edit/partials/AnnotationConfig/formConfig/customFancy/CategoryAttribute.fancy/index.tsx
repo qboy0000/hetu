@@ -15,6 +15,7 @@ import type { FancyInputProps } from '@/components/FancyInput/types';
 
 import { duplicatedValueValidator, listOmitWithId, listWrapWithId, wrapWithId } from '../utils';
 import TagSwitcher from './TagSwitcher';
+import CsvImportModal from './CsvImportModal';
 
 export enum CategoryType {
   Enum = 'enum',
@@ -65,6 +66,7 @@ export interface FancyCategoryAttributeProps extends FancyInputProps {
 }
 
 export interface FancyCategoryAttributeRef {
+  importCategories: () => void;
   addCategory: (cateType: CategoryType) => () => void;
   removeCategory: (category: CategoryAttributeStateItem) => () => void;
 }
@@ -237,6 +239,7 @@ export const FancyCategoryAttribute = forwardRef<FancyCategoryAttributeRef, Fanc
       return nestedWithId(defaultValue);
     }, [defaultValue]);
     const [stateValue, setValue] = useState<CategoryAttributeStateItem[]>(defaultValueWithId);
+    const [csvTarget, setCsvTarget] = useState<'categories' | number | null>(null);
     const categoryMapping = useRef<Record<string, CategoryAttributeStateItem>>({});
     const optionMapping = useRef<Record<string, CategoryAttributeStateOption>>({});
     const { t } = useTranslation();
@@ -387,6 +390,7 @@ export const FancyCategoryAttribute = forwardRef<FancyCategoryAttributeRef, Fanc
     useImperativeHandle(
       ref,
       () => ({
+        importCategories: () => setCsvTarget('categories'),
         addCategory: handleAddAttribute,
         removeCategory: handleRemoveAttribute,
       }),
@@ -451,11 +455,13 @@ export const FancyCategoryAttribute = forwardRef<FancyCategoryAttributeRef, Fanc
           const itemType = item.type as CategoryType;
           const otherValueFields: NamePath[] = [];
 
-          input.forEach((_, inputIndex) => {
-            if (inputIndex !== index) {
-              otherValueFields.push([...path, inputIndex, 'value']);
-            }
-          });
+          if (preIndex === undefined) {
+            input.forEach((_, inputIndex) => {
+              if (inputIndex !== index) {
+                otherValueFields.push([...path, inputIndex, 'value']);
+              }
+            });
+          }
 
           if (Array.isArray(item.options) && [CategoryType.Enum, CategoryType.Array].includes(itemType)) {
             return {
@@ -505,9 +511,14 @@ export const FancyCategoryAttribute = forwardRef<FancyCategoryAttributeRef, Fanc
                 {
                   key: `${item.id}-add`,
                   title: (
-                    <Button className="add-option" icon={<PlusOutlined />} type="link" onClick={handleAddOption(index)}>
-                      {t('addOption')}
-                    </Button>
+                    <>
+                      <Button className="add-option" icon={<PlusOutlined />} type="link" onClick={handleAddOption(index)}>
+                        {t('addOption')}
+                      </Button>
+                      <Button type="link" onClick={() => setCsvTarget(index)}>
+                        {t('importCsv')}
+                      </Button>
+                    </>
                   ),
                 },
               ],
@@ -662,6 +673,7 @@ export const FancyCategoryAttribute = forwardRef<FancyCategoryAttributeRef, Fanc
             {addStringText}
           </Button>
         )}
+        {showAddTag && <Button onClick={() => setCsvTarget('categories')}>{t('importCsv')}</Button>}
       </FlexLayout>
     );
 
@@ -674,6 +686,32 @@ export const FancyCategoryAttribute = forwardRef<FancyCategoryAttributeRef, Fanc
           switcherIcon={<Icon className="icon" component={TreeSwitcherIcon} />}
         />
         {affixProps ? <Affix {...affixProps}>{buttons}</Affix> : buttons}
+        {csvTarget !== null && (
+          <CsvImportModal
+            mode={csvTarget === 'categories' ? 'categories' : 'options'}
+            existing={(csvTarget === 'categories' ? stateValue : stateValue[csvTarget].options || []).map(
+              (item) => item.value,
+            )}
+            onCancel={() => setCsvTarget(null)}
+            onImport={({ categories, options }) => {
+              const next = [...stateValue];
+              if (csvTarget === 'categories') {
+                for (const category of categories) {
+                  next.push(wrapWithId({ ...category, options: listWrapWithId(category.options) }));
+                }
+              } else {
+                const category = next[csvTarget];
+                next[csvTarget] = {
+                  ...category,
+                  options: [...(category.options || []), ...listWrapWithId(options)],
+                };
+              }
+              setValue(next);
+              onChange?.(nestedWithoutId(next) as CategoryAttributeItem[]);
+              setCsvTarget(null);
+            }}
+          />
+        )}
       </StyledFancyAttributeWrapper>
     );
   },
