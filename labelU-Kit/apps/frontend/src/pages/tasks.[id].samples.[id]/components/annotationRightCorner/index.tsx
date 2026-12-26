@@ -590,6 +590,7 @@ const AnnotationRightCorner = ({
           sampleId={+sampleId}
           filename={currentSample.file.filename}
           initial={initialObjects}
+          config={task.config}
           disabled={isGlobalLoading || !isMeTheCurrentUser || isSampleSkipped}
         />
       )}

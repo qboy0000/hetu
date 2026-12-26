@@ -436,6 +436,8 @@
   "videoObjectAi": "AI object tracking",
   "videoDetector": "Detector",
   "videoObjects": "Objects",
+  "videoTrackAttributeHelp": "Changes apply to the entire track. Switching labels loads the new label’s attributes. Save the sample after confirming.",
+  "videoTrackNote": "Object note",
   "videoStride": "Detect every N frames (1 for every frame)",
   "videoBuiltinYolo": "YOLO11n (built-in)",
   "videoYoloHelp": "Choose a YOLO detection or segmentation model from the library. Enter comma-separated model class names or leave blank for all classes. New detected classes are added to the task labels.",

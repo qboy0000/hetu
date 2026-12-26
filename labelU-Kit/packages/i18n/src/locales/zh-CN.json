@@ -436,6 +436,8 @@
   "videoObjectAi": "AI 物品标注",
   "videoDetector": "检测模型",
   "videoObjects": "物品类别",
+  "videoTrackAttributeHelp": "修改应用于该物品的整条轨迹。切换标签会加载新标签的属性，确认后请保存样本。",
+  "videoTrackNote": "物品备注",
   "videoStride": "每隔多少帧检测一次（1 表示逐帧）",
   "videoBuiltinYolo": "YOLO11n（内置）",
   "videoYoloHelp": "可从模型库选择 YOLO 检测或分割模型。按模型类别名筛选，用英文逗号分隔，留空检测全部类别。检测到的新类别将自动添加到任务标签。",

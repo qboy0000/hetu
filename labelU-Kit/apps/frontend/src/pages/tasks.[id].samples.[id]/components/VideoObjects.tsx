@@ -1,13 +1,17 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Popconfirm, Select, Space } from 'antd';
 import { useTranslation } from '@labelu/i18n';
 import { useRevalidator } from 'react-router-dom';
 import { sortedIndexBy } from 'lodash-es';
 
+import type { ToolsConfigState } from '@/types/toolConfig';
+import { convertAudioAndVideoConfig } from '@/utils/convertAudioAndVideoConfig';
 import type { VideoBox, VideoObjects } from '@/api/types';
 import VideoAiButton from '@/components/VideoAiButton';
 import { getPreAnnotations } from '@/api/services/preAnnotations';
+
+import VideoObjectAttributes from './VideoObjectAttributes';
 
 export interface VideoObjectRef {
   sampleId: number;
@@ -19,6 +23,7 @@ interface Props {
   sampleId: number;
   filename: string;
   initial?: VideoObjects;
+  config?: ToolsConfigState;
   disabled: boolean;
 }
 
@@ -42,7 +47,7 @@ export function readVideoObjects(entries: { data?: unknown }[] = []): VideoObjec
 }
 
 const VideoObjectEditor = forwardRef<VideoObjectRef, Props>(function VideoObjectEditor(
-  { taskId, sampleId, filename, initial, disabled },
+  { taskId, sampleId, filename, initial, config, disabled },
   ref,
 ) {
   const { t } = useTranslation();
@@ -51,6 +56,13 @@ const VideoObjectEditor = forwardRef<VideoObjectRef, Props>(function VideoObject
   const [video, setVideo] = useState<HTMLVideoElement>();
   const [frame, setFrame] = useState(0);
   const [selected, select] = useState<number>();
+  const [editing, setEditing] = useState(false);
+  const track = data?.result.find((item) => item.id === selected);
+  const labels = useMemo(() => {
+    const { segment, frame } = convertAudioAndVideoConfig(config);
+    const items = [...(frame ?? []), ...(segment ?? []), ...(config?.attributes ?? [])];
+    return new Map(items.map((item) => [item.value, item]));
+  }, [config]);
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
   const drag = useRef<{ box: VideoBox; x: number; y: number; resize: boolean }>();
   useImperativeHandle(ref, () => ({ sampleId, data }), [sampleId, data]);
@@ -103,6 +115,7 @@ const VideoObjectEditor = forwardRef<VideoObjectRef, Props>(function VideoObject
     const objects = readVideoObjects(response.data);
     if (!objects) throw new Error('Missing video tracks');
     setData(objects);
+    setEditing(false);
     select(undefined);
     revalidator.revalidate();
   };
@@ -139,7 +152,10 @@ const VideoObjectEditor = forwardRef<VideoObjectRef, Props>(function VideoObject
             placeholder={`${t('videoObjects')} (${data.result.length})`}
             style={{ width: 144 }}
             value={selected}
-            options={data.result.map((track) => ({ value: track.id, label: `#${track.id} ${track.label}` }))}
+            options={data.result.map(({ id, label }) => ({
+              value: id,
+              label: `#${id} ${labels.get(label)?.key ?? label}`,
+            }))}
             onChange={(id) => {
               select(id);
               const track = data.result.find((item) => item.id === id);
@@ -149,7 +165,18 @@ const VideoObjectEditor = forwardRef<VideoObjectRef, Props>(function VideoObject
               }
             }}
           />
-          {selected !== undefined && !disabled && (
+          {track && !disabled && (
+            <Button
+              type="text"
+              onClick={() => {
+                video?.pause();
+                setEditing(true);
+              }}
+            >
+              {t('editAttribute')}
+            </Button>
+          )}
+          {track && !disabled && (
             <Popconfirm
               title={t('videoDeleteTrack')}
               onConfirm={() => {
@@ -163,6 +190,21 @@ const VideoObjectEditor = forwardRef<VideoObjectRef, Props>(function VideoObject
             </Popconfirm>
           )}
         </Space>
+      )}
+      {editing && track && data && !disabled && (
+        <VideoObjectAttributes
+          key={track.id}
+          track={track}
+          labels={labels}
+          onCancel={() => setEditing(false)}
+          onApply={(changes) => {
+            setData({
+              ...data,
+              result: data.result.map((item) => (item.id === track.id ? { ...item, ...changes } : item)),
+            });
+            setEditing(false);
+          }}
+        />
       )}
       {video?.parentElement &&
         data &&
@@ -199,6 +241,14 @@ const VideoObjectEditor = forwardRef<VideoObjectRef, Props>(function VideoObject
                     cursor: 'move',
                   }}
                   onClick={(event) => event.stopPropagation()}
+                  onDoubleClick={(event) => {
+                    event.stopPropagation();
+                    if (!disabled) {
+                      video.pause();
+                      select(id);
+                      setEditing(true);
+                    }
+                  }}
                   onPointerDown={(event) => {
                     event.stopPropagation();
                     video.pause();
@@ -228,7 +278,7 @@ const VideoObjectEditor = forwardRef<VideoObjectRef, Props>(function VideoObject
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    #{id} {label}
+                    #{id} {labels.get(label)?.key ?? label}
                   </span>
                   {!disabled && (
                     <span

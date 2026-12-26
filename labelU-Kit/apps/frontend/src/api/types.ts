@@ -532,7 +532,7 @@ export interface VideoObjects {
   model_id?: number;
   fps: number;
   stride: number;
-  result: { id: number; label: string; boxes: VideoBox[] }[];
+  result: { id: number; label: string; attributes?: Attribute; note?: string; boxes: VideoBox[] }[];
 }
 
 export interface ParsedResult {
