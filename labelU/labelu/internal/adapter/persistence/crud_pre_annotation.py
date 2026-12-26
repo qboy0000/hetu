@@ -98,23 +98,14 @@ def list_by_task_id_and_file_id(db: Session, task_id: int, file_id: int) -> List
         TaskPreAnnotation.file_id == file_id
     ).all()
 
-def list_by_task_id_and_owner_id_and_sample_name(db: Session, task_id: int, sample_name: str) -> List[TaskPreAnnotation]:
-    """list pre annotations by task_id, owner_id and sample_name without pagination
-
-    Args:
-        db (Session): _description_
-        task_id (int): _description_
-        owner_id (int): _description_
-        sample_name (str): _description_
-
-    Returns:
-        List[TaskPreAnnotation]: _description_
-    """
-    return db.query(TaskPreAnnotation).filter(
+def imported_sample_names(db: Session, task_id: int) -> set[str]:
+    """AI predictions have no source file and do not reserve names for imports."""
+    rows = db.query(TaskPreAnnotation.sample_name).filter(
         TaskPreAnnotation.task_id == task_id,
-        TaskPreAnnotation.deleted_at == None,
-        TaskPreAnnotation.sample_name == sample_name
-    ).all()
+        TaskPreAnnotation.deleted_at.is_(None),
+        TaskPreAnnotation.file_id.isnot(None),
+    )
+    return {name for (name,) in rows}
 
 def get(db: Session, pre_annotation_id: int) -> TaskPreAnnotation:
     return (

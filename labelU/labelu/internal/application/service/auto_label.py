@@ -107,6 +107,9 @@ def _annotation_meta(data: str | dict | None) -> dict[str, Any]:
 
 
 def _is_ai_generated(pre_annotation: TaskPreAnnotation) -> bool:
+    # A re-imported JSONL may retain AI metadata, but belongs to its source file.
+    if pre_annotation.file_id is not None:
+        return False
     try:
         return _annotation_meta(pre_annotation.data).get("source_type") == "ai_generated"
     except Exception:
