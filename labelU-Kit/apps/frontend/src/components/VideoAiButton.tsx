@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, Input, InputNumber, Modal, Select } from 'antd';
 import { useTranslation } from '@labelu/i18n';
+import { useQuery } from '@tanstack/react-query';
 
 import { createAutoLabelJob, getAutoLabelJobStatus } from '@/api/services/samples';
+import { getYoloModels } from '@/api/services/yoloModel';
+import { yoloModelKey } from '@/api/queryKeyFactories/yoloModel';
 import { message } from '@/StaticAnt';
 
 interface Props {
@@ -15,7 +18,24 @@ interface Props {
 export default function VideoAiButton({ taskId, sampleId, disabled, onComplete }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [detector, setDetector] = useState<'yolo' | 'sam3'>('yolo');
+  const [selection, setSelection] = useState<'yolo' | 'sam3' | number>('yolo');
+  const detector = selection === 'sam3' ? 'sam3' : 'yolo';
+  const models = useQuery({
+    queryKey: [...yoloModelKey.lists(), 'video-tracking'],
+    enabled: open,
+    queryFn: async () => {
+      const options: { value: number; label: string }[] = [];
+      for (let page = 1; ; page++) {
+        const { data, meta_data } = await getYoloModels({ page, size: 500 });
+        for (const model of data) {
+          if (model.id && ['.pt', '.onnx'].includes(model.format?.toLowerCase() ?? '')) {
+            options.push({ value: model.id, label: `YOLO · ${model.name || model.filename} (#${model.id})` });
+          }
+        }
+        if (!data.length || page * 500 >= (meta_data?.total ?? 0)) return options;
+      }
+    },
+  });
   const [stride, setStride] = useState(5);
   const [labels, setLabels] = useState('');
   const [pending, setPending] = useState(false);
@@ -79,6 +99,7 @@ export default function VideoAiButton({ taskId, sampleId, disabled, onComplete }
         sample_id: sampleId,
         stride,
         detector,
+        model_id: typeof selection === 'number' ? selection : undefined,
         labels: labels.trim(),
       });
       sessionStorage.setItem(key, String(data.id));
@@ -108,10 +129,17 @@ export default function VideoAiButton({ taskId, sampleId, disabled, onComplete }
         <Form layout="vertical">
           <Form.Item label={t('videoDetector')}>
             <Select
-              value={detector}
-              onChange={setDetector}
+              showSearch
+              optionFilterProp="label"
+              loading={models.isFetching}
+              value={selection}
+              onChange={(value) => {
+                setSelection(value);
+                setLabels('');
+              }}
               options={[
-                { value: 'yolo', label: 'YOLO11n + ByteTrack' },
+                { value: 'yolo', label: t('videoBuiltinYolo') },
+                ...(models.data ?? []),
                 { value: 'sam3', label: 'SAM3 + ByteTrack' },
               ]}
             />

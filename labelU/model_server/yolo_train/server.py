@@ -423,6 +423,7 @@ def _run_validation(weights_path: Path, image_path: Path, conf: float) -> Dict[s
 @app.post("/track-video")
 def track_video(
     video: UploadFile = File(...),
+    weights: Optional[UploadFile] = File(None),
     detector: str = Form("yolo", pattern="^(yolo|sam3)$"),
     stride: int = Form(5, ge=1, le=300),
     labels: str = Form("", max_length=256),
@@ -432,10 +433,23 @@ def track_video(
     if video.size and video.size > MAX_UPLOAD_BYTES:
         raise HTTPException(413, detail="Video exceeds the size limit")
     with tempfile.TemporaryDirectory() as directory:
+        model_path = WEIGHTS_DIR / "yolo11n.pt"
+        if weights is not None:
+            suffix = Path(weights.filename or "").suffix.lower()
+            if detector != "yolo" or suffix not in VALIDATION_SUFFIXES:
+                raise HTTPException(422, detail="YOLO tracking requires .pt or .onnx weights")
+            if weights.size and weights.size > MAX_UPLOAD_BYTES:
+                raise HTTPException(413, detail="Weights exceed the size limit")
+            model_path = Path(directory) / f"model{suffix}"
+            with model_path.open("wb") as output:
+                shutil.copyfileobj(weights.file, output)
         path = Path(directory) / "input.mp4"
         with path.open("wb") as output:
             shutil.copyfileobj(video.file, output)
-        return track(path, detector, stride, labels, WEIGHTS_DIR / "yolo11n.pt")
+        result = track(path, detector, stride, labels, model_path)
+        if weights is not None:
+            result["custom_weights"] = True
+        return result
 
 
 @app.post("/predict")

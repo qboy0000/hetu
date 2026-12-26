@@ -37,17 +37,20 @@ def _sam_boxes(client, image, names):
 
 
 def track(path, detector, stride, labels, weights):
-    requested = list(dict.fromkeys(s.strip().lower() for s in labels.split(",") if s.strip()))
+    requested = list(dict.fromkeys(s.strip().casefold() for s in labels.split(",") if s.strip()))
     if detector == "sam3" and not 1 <= len(requested) <= 10:
         raise HTTPException(422, detail="SAM3 requires 1–10 English object names")
     with _tracking_lock, requests.Session() as client:
         model = YOLO(str(weights)) if detector == "yolo" else None
+        if model is not None and model.task not in ("detect", "segment"):
+            raise HTTPException(422, detail="Choose a YOLO detection or segmentation model")
         names = model.names if model is not None else requested
         classes = None
         if model is not None and requested:
-            if not set(requested).issubset(names.values()):
-                raise HTTPException(422, detail="Unknown YOLO class. Use COCO names or select SAM3.")
-            classes = [i for i, name in names.items() if name in requested]
+            normalized = {i: name.strip().casefold() for i, name in names.items()}
+            if not set(requested).issubset(normalized.values()):
+                raise HTTPException(422, detail="Unknown class for the selected YOLO model")
+            classes = [i for i, name in normalized.items() if name in requested]
         tracker = BYTETracker(SimpleNamespace(
             track_high_thresh=0.25, track_low_thresh=0.1, new_track_thresh=0.25,
             track_buffer=10, match_thresh=0.8, fuse_score=True,

@@ -2,7 +2,7 @@ import asyncio
 import json
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from tempfile import TemporaryFile
 from typing import Any
 
@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 
 from labelu.internal.application.service.access import assert_task_access
 from labelu.internal.adapter.persistence import crud_pre_annotation, crud_sample, crud_task
-from labelu.internal.adapter.persistence import crud_auto_label_job
+from labelu.internal.adapter.persistence import crud_auto_label_job, crud_yolo_model
+from labelu.internal.application.service.model_validation import VALID_WEIGHT_FORMATS
 from labelu.internal.application.command.auto_label import AutoLabelCommand, BatchAutoLabelCommand
 from labelu.internal.application.response.auto_label import AutoLabelResponse, AutoLabelJobResponse
 from labelu.internal.common.db import begin_transaction
@@ -372,6 +373,18 @@ async def create_batch_job(
             code=ErrorCode.CODE_56004_AUTO_LABEL_NOT_CONFIGURED,
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
+    if cmd.model_id is not None:
+        model = crud_yolo_model.get(db, cmd.model_id)
+        if not model:
+            raise LabelUException(
+                code=ErrorCode.CODE_57000_YOLO_MODEL_NOT_FOUND,
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        if not video or cmd.detector != "yolo" or model.format.lower() not in VALID_WEIGHT_FORMATS:
+            raise LabelUException(
+                code=ErrorCode.CODE_57001_YOLO_MODEL_INVALID_FORMAT,
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
     if video:
         has_labels = cmd.detector == "yolo" or any(s.strip() for s in cmd.labels.split(","))
     else:
@@ -499,7 +512,7 @@ class VideoLabelError(Exception):
 
 
 @contextmanager
-def _video_stream(path, url):
+def _media_stream(path, url):
     if path is not None:
         with path.open("rb") as stream:
             yield stream
@@ -515,15 +528,28 @@ def _video_stream(path, url):
 
 def _video_prediction(db, attachment, cmd):
     name = attachment.filename
-    path = None if attachment.data_source_id else get_storage_backend().get_local_path(attachment.path)
+    storage = get_storage_backend()
+    path = None if attachment.data_source_id else storage.get_local_path(attachment.path)
     url = _get_image_url(attachment) if path is None else None
+    if cmd.model_id is not None:
+        model = crud_yolo_model.get(db, cmd.model_id)
+        if not model or model.format.lower() not in VALID_WEIGHT_FORMATS:
+            raise VideoLabelError("Selected YOLO model is no longer available")
+        suffix = model.format.lower()
+        model_path = storage.get_local_path(model.path)
+        model_url = storage.get_read_url(model.path) if model_path is None else None
     # Do not hold a database connection during video inference.
     db.rollback()
-    with _video_stream(path, url) as stream:
+    with ExitStack() as stack:
+        stream = stack.enter_context(_media_stream(path, url))
+        files = {"video": ("input.mp4", stream, "application/octet-stream")}
+        if cmd.model_id is not None:
+            weights = stack.enter_context(_media_stream(model_path, model_url))
+            files["weights"] = (f"model{suffix}", weights, "application/octet-stream")
         response = httpx.post(
             settings.YOLO_TRAIN_ENDPOINT.rstrip("/") + "/track-video",
             data={"detector": cmd.detector, "stride": str(cmd.stride), "labels": cmd.labels},
-            files={"video": ("input.mp4", stream, "application/octet-stream")},
+            files=files,
             timeout=httpx.Timeout(7200, connect=10),
         )
     if response.status_code == 422:
@@ -531,6 +557,10 @@ def _video_prediction(db, attachment, cmd):
         raise VideoLabelError(detail if isinstance(detail, str) else "Invalid video parameters")
     response.raise_for_status()
     tool = response.json()
+    if cmd.model_id is not None:
+        if not tool.pop("custom_weights", False):
+            raise VideoLabelError("Update the tracking service to enable library models")
+        tool["model_id"] = cmd.model_id
     if not tool["result"]:
         raise VideoLabelError("No objects detected")
     return {
@@ -591,14 +621,58 @@ def _image_prediction(sample, task, task_config, filter_by_labels):
     )
 
 
+def _merge_video_labels(task, tracks):
+    """Reuse configured IDs and add only classes present in the prediction."""
+    config = json.loads(task.config) if task.config else {}
+    tools = config.setdefault("tools", [])
+    targets = [
+        tool for name in ("videoSegmentTool", "videoFrameTool")
+        for tool in tools if tool.get("tool") == name
+    ]
+    if not targets:
+        targets.append({"tool": "videoSegmentTool", "config": {"attributes": []}})
+        tools.append(targets[0])
+    attributes = targets[0].setdefault("config", {}).setdefault("attributes", [])
+    known = list(config.get("attributes") or [])
+    for tool in targets:
+        known.extend(tool["config"].get("attributes") or [])
+    by_name = {}
+    for field in ("value", "key"):
+        for item in known:
+            if item.get(field) and item.get("value"):
+                by_name.setdefault(item[field].strip().casefold(), item["value"])
+    colors = ("#1677ff", "#13c2c2", "#722ed1", "#eb2f96", "#52c41a", "#fa8c16")
+    added = False
+    for track in tracks:
+        label = track["label"].strip()
+        if not label:
+            raise VideoLabelError("Empty YOLO class name")
+        key = label.casefold()
+        if key not in by_name:
+            attributes.append({"key": label, "value": label, "color": colors[len(attributes) % len(colors)]})
+            by_name[key] = label
+            added = True
+        track["label"] = by_name[key]
+    if added:
+        task.config = json.dumps(config, ensure_ascii=False)
+
+
 def _save_prediction(db, task, sample, job, normalized_payload):
-    # Delete existing AI-generated pre-annotations for this sample
-    existing_pre_annotations, _ = crud_pre_annotation.list_by(
-        db=db, task_id=task.id, sample_name=sample.file.filename, page=0, size=100,
-    )
-    existing_ai = [item for item in existing_pre_annotations if _is_ai_generated(item)]
+    task_id = task.id
+    filename = sample.file.filename
+    video_tool = normalized_payload["annotations"].get("videoObjectTool")
 
     with begin_transaction(db):
+        if video_tool and normalized_payload["meta"]["model"] == "yolo":
+            # Serialize config merges by task, without holding the lock during inference.
+            task = crud_task.get(db, task_id, lock=True)
+            if not task:
+                raise VideoLabelError("Task is no longer available")
+            _merge_video_labels(task, video_tool["result"])
+        existing_pre_annotations, _ = crud_pre_annotation.list_by(
+            db=db, task_id=task_id, sample_name=filename, page=0, size=100,
+        )
+        existing_ai = [item for item in existing_pre_annotations if _is_ai_generated(item)]
         if existing_ai:
             crud_pre_annotation.delete(db=db, pre_annotation_ids=[item.id for item in existing_ai])
 
@@ -606,9 +680,9 @@ def _save_prediction(db, task, sample, job, normalized_payload):
             db=db,
             pre_annotations=[
                 TaskPreAnnotation(
-                    task_id=task.id,
+                    task_id=task_id,
                     file_id=None,
-                    sample_name=sample.file.filename,
+                    sample_name=filename,
                     data=json.dumps(normalized_payload, ensure_ascii=False),
                     created_by=job.created_by,
                     updated_by=job.created_by,

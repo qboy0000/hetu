@@ -134,6 +134,7 @@ export interface BatchAutoLabelCommand {
   filter_by_labels?: boolean;
   sample_id?: number;
   detector?: 'yolo' | 'sam3';
+  model_id?: number;
   stride?: number;
   labels?: string;
 }
@@ -528,6 +529,7 @@ export type VideoBox = [number, number, number, number, number, number];
 
 export interface VideoObjects {
   toolName: 'videoObjectTool';
+  model_id?: number;
   fps: number;
   stride: number;
   result: { id: number; label: string; boxes: VideoBox[] }[];

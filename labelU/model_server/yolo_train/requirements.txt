@@ -4,3 +4,5 @@ python-multipart>=0.0.9
 ultralytics>=8.3.0
 lap>=0.5.12
 requests>=2.31
+onnxruntime>=1.17
+onnx>=1.15

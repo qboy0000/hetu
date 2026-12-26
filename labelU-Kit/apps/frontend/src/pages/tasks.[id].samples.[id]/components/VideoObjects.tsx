@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { createPortal } from 'react-dom';
 import { Button, Popconfirm, Select, Space } from 'antd';
 import { useTranslation } from '@labelu/i18n';
+import { useRevalidator } from 'react-router-dom';
 import { sortedIndexBy } from 'lodash-es';
 
 import type { VideoBox, VideoObjects } from '@/api/types';
@@ -45,6 +46,7 @@ const VideoObjectEditor = forwardRef<VideoObjectRef, Props>(function VideoObject
   ref,
 ) {
   const { t } = useTranslation();
+  const revalidator = useRevalidator();
   const [data, setData] = useState(initial);
   const [video, setVideo] = useState<HTMLVideoElement>();
   const [frame, setFrame] = useState(0);
@@ -102,6 +104,7 @@ const VideoObjectEditor = forwardRef<VideoObjectRef, Props>(function VideoObject
     if (!objects) throw new Error('Missing video tracks');
     setData(objects);
     select(undefined);
+    revalidator.revalidate();
   };
 
   const move = (event: React.PointerEvent, id: number) => {
