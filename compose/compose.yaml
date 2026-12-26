@@ -26,6 +26,7 @@ services:
     environment:
       # 标注模型通过容器网络回读本地样本图片。
       MEDIA_HOST: ${MEDIA_HOST:-http://labelu:8000}
+      YOLO_TRAIN_ENDPOINT: ${YOLO_TRAIN_ENDPOINT:-http://yolo-train:8080}
     healthcheck:
       test:
         - CMD
@@ -130,6 +131,7 @@ services:
     restart: unless-stopped
     environment:
       YOLO_TRAIN_DEVICE: ${YOLO_TRAIN_DEVICE:-cpu}
+      VIDEO_SAM3_ENDPOINT: ${VIDEO_SAM3_ENDPOINT:-http://sam3:5000/video-frame}
     healthcheck:
       <<: *model-healthcheck
       test:

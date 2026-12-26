@@ -132,6 +132,10 @@ export interface AutoLabelResponse {
 
 export interface BatchAutoLabelCommand {
   filter_by_labels?: boolean;
+  sample_id?: number;
+  detector?: 'yolo' | 'sam3';
+  stride?: number;
+  labels?: string;
 }
 
 export interface AutoLabelJobResponse {
@@ -519,7 +523,18 @@ interface TagTool {
   value?: Record<string, string[]>;
 }
 
+// Frame number, normalized x/y/width/height and confidence.
+export type VideoBox = [number, number, number, number, number, number];
+
+export interface VideoObjects {
+  toolName: 'videoObjectTool';
+  fps: number;
+  stride: number;
+  result: { id: number; label: string; boxes: VideoBox[] }[];
+}
+
 export interface ParsedResult {
+  videoObjectTool?: VideoObjects;
   pointTool?: PointResult;
   rectTool?: RectResult;
   polygonTool?: PolygonResult;

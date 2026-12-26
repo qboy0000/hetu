@@ -2,6 +2,8 @@ import asyncio
 import json
 import time
 import uuid
+from contextlib import contextmanager
+from tempfile import TemporaryFile
 from typing import Any
 
 import httpx
@@ -16,7 +18,7 @@ from labelu.internal.application.command.auto_label import AutoLabelCommand, Bat
 from labelu.internal.application.response.auto_label import AutoLabelResponse, AutoLabelJobResponse
 from labelu.internal.common.db import begin_transaction
 from labelu.internal.common.error_code import ErrorCode, LabelUException
-from labelu.internal.common.storage import get_model_read_url
+from labelu.internal.common.storage import get_model_read_url, get_storage_backend
 from labelu.internal.common.config import settings
 from labelu.internal.domain.models.auto_label_job import AutoLabelStatus
 from labelu.internal.domain.models.pre_annotation import TaskPreAnnotation
@@ -349,12 +351,6 @@ async def create_batch_job(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    if not settings.AI_MODEL_ENDPOINT:
-        raise LabelUException(
-            code=ErrorCode.CODE_56004_AUTO_LABEL_NOT_CONFIGURED,
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        )
-
     task = crud_task.get(db=db, task_id=task_id)
     if not task:
         raise LabelUException(
@@ -364,22 +360,38 @@ async def create_batch_job(
 
     assert_task_access(task, current_user)
 
-    if task.media_type != MediaType.IMAGE.value:
+    video = task.media_type == MediaType.VIDEO.value
+    if not video and task.media_type != MediaType.IMAGE.value:
         raise LabelUException(
             code=ErrorCode.CODE_56001_AUTO_LABEL_UNSUPPORTED_MEDIA,
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    task_config = _parse_task_config(task.config)
-    labels, _ = _extract_tool_configs(task_config)
-    if not labels:
+    if not (settings.YOLO_TRAIN_ENDPOINT if video else settings.AI_MODEL_ENDPOINT):
+        raise LabelUException(
+            code=ErrorCode.CODE_56004_AUTO_LABEL_NOT_CONFIGURED,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+    if video:
+        has_labels = cmd.detector == "yolo" or any(s.strip() for s in cmd.labels.split(","))
+    else:
+        has_labels = bool(_extract_tool_configs(_parse_task_config(task.config))[0])
+    if not has_labels:
         raise LabelUException(
             code=ErrorCode.CODE_56002_AUTO_LABEL_NO_LABELS_CONFIGURED,
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    # Get all NEW state samples
-    new_samples = crud_sample.list_new_samples(db=db, task_id=task_id)
+    if cmd.sample_id is not None:
+        sample = crud_sample.get(db=db, sample_id=cmd.sample_id)
+        if not video or not sample or sample.task_id != task_id or sample.deleted_at:
+            raise LabelUException(
+                code=ErrorCode.CODE_55001_SAMPLE_NOT_FOUND,
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        new_samples = [sample]
+    else:
+        new_samples = crud_sample.list_new_samples(db=db, task_id=task_id)
     if not new_samples:
         raise LabelUException(
             code=ErrorCode.CODE_56006_AUTO_LABEL_NO_SAMPLES,
@@ -399,7 +411,7 @@ async def create_batch_job(
         job_id = job.id
 
     asyncio.get_event_loop().run_in_executor(
-        None, _run_batch_auto_label_sync, job_id, task_id, sample_ids, cmd.filter_by_labels
+        None, _run_batch_auto_label_sync, job_id, task_id, sample_ids, cmd
     )
 
     return AutoLabelJobResponse(
@@ -414,13 +426,15 @@ async def create_batch_job(
     )
 
 
-def get_batch_job(db: Session, task_id: int, job_id: int) -> AutoLabelJobResponse:
+def get_batch_job(db: Session, task_id: int, job_id: int, current_user: User) -> AutoLabelJobResponse:
     job = crud_auto_label_job.get(db=db, job_id=job_id)
-    if not job or job.task_id != task_id:
+    task = crud_task.get(db=db, task_id=task_id)
+    if not task or not job or job.task_id != task_id:
         raise LabelUException(
             code=ErrorCode.CODE_50002_TASK_NOT_FOUND,
             status_code=status.HTTP_404_NOT_FOUND,
         )
+    assert_task_access(task, current_user)
     return AutoLabelJobResponse(
         id=job.id,
         task_id=job.task_id,
@@ -434,7 +448,7 @@ def get_batch_job(db: Session, task_id: int, job_id: int) -> AutoLabelJobRespons
     )
 
 
-def _run_batch_auto_label_sync(job_id: int, task_id: int, sample_ids: list[int], filter_by_labels: bool):
+def _run_batch_auto_label_sync(job_id: int, task_id: int, sample_ids: list[int], cmd: BatchAutoLabelCommand):
     """Run batch auto-label in a thread. Processes samples sequentially."""
     from labelu.internal.common.db import SessionLocal
 
@@ -446,19 +460,25 @@ def _run_batch_auto_label_sync(job_id: int, task_id: int, sample_ids: list[int],
 
         task = crud_task.get(db=db, task_id=task_id)
         task_config = _parse_task_config(task.config)
+        video = task.media_type == MediaType.VIDEO.value
 
         for sample_id in sample_ids:
             try:
-                _process_single_sample(db, task, task_config, sample_id, filter_by_labels, job)
+                _process_single_sample(db, task, task_config, sample_id, cmd, job)
                 with begin_transaction(db):
                     crud_auto_label_job.increment_progress(db, job, success=True)
             except Exception as exc:
                 logger.error("Batch auto-label failed for sample {}: {}", sample_id, str(exc))
                 with begin_transaction(db):
+                    if video:
+                        job.error_message = str(exc) if isinstance(exc, VideoLabelError) else "Video processing failed"
                     crud_auto_label_job.increment_progress(db, job, success=False)
 
         with begin_transaction(db):
-            crud_auto_label_job.update_status(db, job, AutoLabelStatus.COMPLETED.value)
+            failed = video and job.failed_count == len(sample_ids)
+            crud_auto_label_job.update_status(
+                db, job, AutoLabelStatus.FAILED.value if failed else AutoLabelStatus.COMPLETED.value
+            )
     except Exception as e:
         logger.error("Batch auto-label job {} failed: {}", job_id, str(e))
         try:
@@ -474,19 +494,73 @@ def _run_batch_auto_label_sync(job_id: int, task_id: int, sample_ids: list[int],
         db.close()
 
 
+class VideoLabelError(Exception):
+    pass
+
+
+@contextmanager
+def _video_stream(path, url):
+    if path is not None:
+        with path.open("rb") as stream:
+            yield stream
+        return
+    with TemporaryFile() as stream:
+        with httpx.stream("GET", url, timeout=120) as response:
+            response.raise_for_status()
+            for chunk in response.iter_bytes():
+                stream.write(chunk)
+        stream.seek(0)
+        yield stream
+
+
+def _video_prediction(db, attachment, cmd):
+    name = attachment.filename
+    path = None if attachment.data_source_id else get_storage_backend().get_local_path(attachment.path)
+    url = _get_image_url(attachment) if path is None else None
+    # Do not hold a database connection during video inference.
+    db.rollback()
+    with _video_stream(path, url) as stream:
+        response = httpx.post(
+            settings.YOLO_TRAIN_ENDPOINT.rstrip("/") + "/track-video",
+            data={"detector": cmd.detector, "stride": str(cmd.stride), "labels": cmd.labels},
+            files={"video": ("input.mp4", stream, "application/octet-stream")},
+            timeout=httpx.Timeout(7200, connect=10),
+        )
+    if response.status_code == 422:
+        detail = response.json().get("detail")
+        raise VideoLabelError(detail if isinstance(detail, str) else "Invalid video parameters")
+    response.raise_for_status()
+    tool = response.json()
+    if not tool["result"]:
+        raise VideoLabelError("No objects detected")
+    return {
+        "sample_name": name,
+        "annotations": {"videoObjectTool": {"toolName": "videoObjectTool", **tool}},
+        "meta": {"source_type": "ai_generated", "model": cmd.detector, "tracker": "bytetrack"},
+    }
+
+
 def _process_single_sample(
     db: Session,
     task,
     task_config: dict[str, Any],
     sample_id: int,
-    filter_by_labels: bool,
+    cmd: BatchAutoLabelCommand,
     job,
 ):
     """Process a single sample: call model, normalize results, save pre-annotation."""
     sample = crud_sample.get(db=db, sample_id=sample_id)
-    if not sample or not sample.file:
+    if not sample or sample.task_id != task.id or not sample.file:
         raise ValueError(f"Sample {sample_id} not found or has no file")
 
+    if task.media_type == MediaType.VIDEO.value:
+        normalized_payload = _video_prediction(db, sample.file, cmd)
+    else:
+        normalized_payload = _image_prediction(sample, task, task_config, cmd.filter_by_labels)
+    _save_prediction(db, task, sample, job, normalized_payload)
+
+
+def _image_prediction(sample, task, task_config, filter_by_labels):
     # Build payload
     labels, config_by_tool = _extract_tool_configs(task_config)
     payload = {
@@ -510,12 +584,14 @@ def _process_single_sample(
         response.raise_for_status()
         model_data = response.json()
 
-    normalized_payload = _normalize_results(
+    return _normalize_results(
         model_data=model_data,
         sample_name=sample.file.filename,
         task_config=task_config,
     )
 
+
+def _save_prediction(db, task, sample, job, normalized_payload):
     # Delete existing AI-generated pre-annotations for this sample
     existing_pre_annotations, _ = crud_pre_annotation.list_by(
         db=db, task_id=task.id, sample_name=sample.file.filename, page=0, size=100,

@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy.schema import Index
+from sqlalchemy.dialects.mysql import LONGTEXT
 from sqlalchemy.orm import relationship
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
 
@@ -27,7 +28,7 @@ class TaskPreAnnotation(Base):
         onupdate=datetime.now,
         comment="Last time a task pre annotation result was updated",
     )
-    data = Column(Text, comment="task sample pre annotation result")
+    data = Column(Text().with_variant(LONGTEXT(), "mysql"), comment="task sample pre annotation result")
     deleted_at = Column(DateTime(timezone=True), index=True, comment="Task pre-annotation delete time")
 
     file = relationship("TaskAttachment", foreign_keys=[file_id])

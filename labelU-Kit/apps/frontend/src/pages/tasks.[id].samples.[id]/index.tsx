@@ -57,6 +57,10 @@ const AnnotationPage = () => {
         return true;
       }
       const payload = JSON.parse(entry.data || 'null');
+      // Video object tracks have their own layer; keep timeline pre-annotations visible.
+      if (payload?.annotations?.videoObjectTool && payload?.meta?.source_type === 'ai_generated') {
+        return false;
+      }
       return (
         payload?.meta?.source_type !== 'ai_generated' ||
         _.some(payload.annotations, (tool: { result?: unknown[] }) => !!tool.result?.length)

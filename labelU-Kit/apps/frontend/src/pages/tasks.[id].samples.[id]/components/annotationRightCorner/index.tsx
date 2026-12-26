@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useContext, useState } from 'react';
+import { useEffect, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useRevalidator, useRouteLoaderData, useSearchParams } from 'react-router-dom';
 import { Button, Checkbox, Dropdown, Tooltip } from 'antd';
 import _, { debounce } from 'lodash-es';
@@ -22,6 +22,8 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { generateDefaultValues } from '@/utils/generateGlobalToolDefaultValues';
 
 import AnnotationContext from '../../annotation.context';
+import VideoObjectEditor, { readVideoObjects } from '../VideoObjects';
+import type { VideoObjectRef } from '../VideoObjects';
 
 interface AnnotationRightCornerProps {
   // 用于标注预览
@@ -91,6 +93,13 @@ const AnnotationRightCorner = ({
   const isFirstSample = _.findIndex(samples, { id: +sampleId! }) === 0;
   const routeSample = (useRouteLoaderData('annotation') as any).sample as Awaited<ReturnType<typeof getSample>>;
   const currentSample = routeSample.data;
+  const videoObjects = useRef<VideoObjectRef>(null);
+  const preAnnotation = (useRouteLoaderData('annotation') as any).preAnnotation;
+  const initialObjects = useMemo(() => {
+    if (task?.media_type !== MediaType.VIDEO) return;
+    const saved = JSON.parse(currentSample.data?.result || '{}')?.videoObjectTool;
+    return saved ?? (currentSample.state === SampleState.NEW ? readVideoObjects(preAnnotation?.data) : undefined);
+  }, [currentSample, preAnnotation, task?.media_type]);
   const isSampleSkipped = currentSample?.state === SampleState.SKIPPED;
   const [searchParams] = useSearchParams();
   const { t } = useTranslation();
@@ -157,6 +166,10 @@ const AnnotationRightCorner = ({
         }
       });
     } else if (task.media_type === MediaType.VIDEO) {
+      const objects = videoObjects.current;
+      if (objects?.sampleId === currentSample.id && objects?.data) {
+        result.videoObjectTool = objects.data;
+      }
       const videoAnnotations = await videoAnnotationRef.current?.getAnnotations();
       const player = await videoAnnotationRef.current?.getPlayer();
 
@@ -568,6 +581,17 @@ const AnnotationRightCorner = ({
         >
           {t('loadPreAnnotation')}
         </Button>
+      )}
+      {task?.media_type === MediaType.VIDEO && taskId && sampleId && (
+        <VideoObjectEditor
+          key={sampleId}
+          ref={videoObjects}
+          taskId={+taskId}
+          sampleId={+sampleId}
+          filename={currentSample.file.filename}
+          initial={initialObjects}
+          disabled={isGlobalLoading || !isMeTheCurrentUser || isSampleSkipped}
+        />
       )}
       {task?.media_type === MediaType.IMAGE && (
         <Dropdown.Button

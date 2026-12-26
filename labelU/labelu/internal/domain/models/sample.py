@@ -2,6 +2,7 @@ from enum import Enum
 from datetime import datetime
 
 from sqlalchemy.schema import Index
+from sqlalchemy.dialects.mysql import LONGTEXT
 from sqlalchemy.orm import relationship
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
 
@@ -41,7 +42,7 @@ class TaskSample(Base):
         default=0,
         comment="task sample result count",
     )
-    data = Column(Text, comment="task sample result")
+    data = Column(Text().with_variant(LONGTEXT(), "mysql"), comment="task sample result")
     state = Column(
         String(32),
         default=SampleState.NEW.value,

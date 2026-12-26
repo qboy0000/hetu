@@ -41,7 +41,7 @@ RUN if [ -n "$(ls /wheels/*.whl 2>/dev/null)" ]; then \
     && rm -rf /root/.cache/pip /tmp/requirements.txt
 
 WORKDIR /app
-COPY server.py /app/server.py
+COPY server.py video_tracking.py /app/
 
 # Small official base weights ship with the image; larger ones are downloaded
 # from GitHub by ultralytics on first use. Pre-downloaded copies in

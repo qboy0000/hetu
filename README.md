@@ -52,6 +52,18 @@ docker compose up -d
 
 > 自己打包太慢了，转为交给 github 的 workflows 进行 自动打包。
 
+## 视频 AI 物品标注
+
+在已配置标注工具的视频任务中，打开单个样本点击「AI 物品标注」，或在任务列表页点击「AI 批量标注」处理未标注样本。默认每 5 帧检测一次，设为 1 可逐帧检测。
+
+- **YOLO11n**：留空检测全部 COCO 类别，也可以输入 `person, car` 等英文类别。
+- **SAM3**：输入 1 到 10 个英文名称，例如 `food, plate`。处理速度取决于帧数和类别数，建议先用短视频测试。
+- 两种模式使用 ByteTrack 跟踪。选择轨迹可跳到首次出现的位置，拖动框或右下角可调整当前帧，删除会移除整条轨迹。未检测到目标时保留原结果。确认后随样本保存。
+
+JSON 导出中的 `videoObjectTool` 保存 `fps`、采样间隔 `stride` 和轨迹 `result`。轨迹包含 `id`、`label`、`boxes`。每个框为 `[从 0 开始的帧号, 左上角 x, 左上角 y, 宽, 高, 置信度]`，坐标和尺寸按画面宽高归一化。播放器按固定帧率定位，在相邻采样点间插值；可变帧率视频建议先转为固定帧率。
+
+部署需更新前端、`labelu`、`yolo-train` 和 `sam3` 镜像，开启 `AI_AUTO_LABEL_ENABLED=true`。`YOLO_TRAIN_ENDPOINT` 指向跟踪服务，`VIDEO_SAM3_ENDPOINT` 指向 SAM3 的 `/video-frame`。MySQL 首次升级会将两张样本相关表的 `data` 列扩展为 `LONGTEXT`，建议提前备份并安排维护窗口。
+
 ## 创建用户
 ```
 docker exec -it labelu create_user

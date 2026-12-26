@@ -420,6 +420,24 @@ def _run_validation(weights_path: Path, image_path: Path, conf: float) -> Dict[s
     }
 
 
+@app.post("/track-video")
+def track_video(
+    video: UploadFile = File(...),
+    detector: str = Form("yolo", pattern="^(yolo|sam3)$"),
+    stride: int = Form(5, ge=1, le=300),
+    labels: str = Form("", max_length=256),
+):
+    from video_tracking import track
+
+    if video.size and video.size > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, detail="Video exceeds the size limit")
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "input.mp4"
+        with path.open("wb") as output:
+            shutil.copyfileobj(video.file, output)
+        return track(path, detector, stride, labels, WEIGHTS_DIR / "yolo11n.pt")
+
+
 @app.post("/predict")
 async def predict(
     image: UploadFile = File(...),

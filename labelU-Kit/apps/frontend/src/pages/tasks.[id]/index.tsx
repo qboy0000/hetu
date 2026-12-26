@@ -17,6 +17,7 @@ import BlockContainer from '@/layouts/BlockContainer';
 import { downloadFromUrl } from '@/utils';
 import { deletePreAnnotationFile } from '@/api/services/preAnnotations';
 import { deleteSamples, createAutoLabelJob, getAutoLabelJobStatus, resetSampleToNew } from '@/api/services/samples';
+import VideoAiButton from '@/components/VideoAiButton';
 import { UserAvatar } from '@/components/UserAvatar';
 import useMe from '@/hooks/useMe';
 
@@ -635,6 +636,9 @@ const Samples = () => {
                   {t('batchExport')}
                 </Button>
               </ExportPortal>
+              {task?.media_type === MediaType.VIDEO && (
+                <VideoAiButton key={taskId} taskId={taskId} onComplete={revalidator.revalidate} />
+              )}
               {task?.media_type === MediaType.IMAGE && (
                 <Button type="link" onClick={handleBatchAutoLabel} disabled={isBatchLabeling} loading={isBatchLabeling}>
                   {t('batchAutoLabel')}

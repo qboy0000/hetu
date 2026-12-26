@@ -258,7 +258,7 @@ async def get_auto_label_job_status(
     db: Session = Depends(db_module.get_db),
     current_user: User = Depends(get_current_user),
 ):
-    data = auto_label_service.get_batch_job(db=db, task_id=task_id, job_id=job_id)
+    data = auto_label_service.get_batch_job(db=db, task_id=task_id, job_id=job_id, current_user=current_user)
     return OkResp[AutoLabelJobResponse](data=data)
 
 

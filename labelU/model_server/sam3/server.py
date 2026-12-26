@@ -29,7 +29,7 @@ import httpx
 import numpy as np
 import torch
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from PIL import Image
 from pydantic import BaseModel, Field
 
@@ -184,6 +184,18 @@ async def predict(req: PredictRequest) -> PredictResponse:
 
     latency = int((time.perf_counter() - start) * 1000)
     return PredictResponse(model=MODEL_NAME, latency_ms=latency, results=results)
+
+
+@app.post("/video-frame", response_model=PredictResponse)
+async def video_frame(request: Request, labels: str):
+    names = [name.strip() for name in labels.split(",") if name.strip()]
+    if not 1 <= len(names) <= 10 or len(labels) > 256:
+        raise HTTPException(422, detail="Invalid video labels")
+    image = Image.open(io.BytesIO(await request.body()), formats=["JPEG"]).convert("RGB")
+    results = []
+    for name in names:
+        results.extend(_detect_and_segment(image, LabelItem(name=name, tool="rectTool"), 100))
+    return PredictResponse(results=results)
 
 
 @app.get("/health")
