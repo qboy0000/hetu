@@ -138,6 +138,7 @@ jobs:
           file: ./labelU/model_server/yolo_train/Dockerfile.cuda
           platforms: linux/${{ matrix.arch }}
           build-args: |
+            CUDA_ARCH=${{ matrix.arch }}
             WEIGHTS_IMAGE=${{ steps.images.outputs.weights }}
             CUDA_IMAGE=${{ steps.images.outputs.cuda }}
           outputs: |

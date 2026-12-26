@@ -1,20 +1,23 @@
 # BuildKit selects a native CUDA stack for each target architecture.
 ARG TAG=main
-ARG TARGETARCH=amd64
+# Keep BuildKit's automatic TARGETARCH intact for local builds.
+ARG CUDA_ARCH=${TARGETARCH}
 ARG WEIGHTS_IMAGE=docker.cnb.cool/qboy0/hetu/yolo-train:${TAG}
 ARG CUDA_IMAGE=docker.cnb.cool/qboy0/hetu/sam3:${TAG}
 FROM ${WEIGHTS_IMAGE} AS weights
 FROM ${CUDA_IMAGE} AS base-amd64
+RUN test "$(dpkg --print-architecture)" = amd64
 RUN pip install --no-cache-dir onnxruntime-gpu==1.22.0
 
 # Linux ARM64 servers: the SAM3 torch 2.8 wheel is CPU-only on aarch64.
 FROM python:3.12-slim-bookworm AS base-arm64
+RUN test "$(dpkg --print-architecture)" = arm64
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir torch==2.12.0 torchvision==0.27.0 onnxruntime-gpu==1.29.0 \
     fastapi uvicorn pyyaml psutil opencv-python-headless==4.11.0.86 numpy==1.26.4
 
-FROM base-${TARGETARCH}
+FROM base-${CUDA_ARCH}
 
 # The base already provides torch, torchvision and headless OpenCV.
 RUN pip install --no-cache-dir python-multipart requests nvidia-ml-py ultralytics-thop ultralytics-platform \
