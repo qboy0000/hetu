@@ -126,7 +126,7 @@ services:
 
   # YOLO 训练服务。默认使用 CPU 版 torch；GPU 配置见 compose.cuda.yaml。
   yolo-train:
-    image: docker.cnb.cool/qboy0/hetu/yolo-train:${TAG:-main}
+    image: docker.cnb.cool/qboy0/hetu/yolo-train-cuda:${TAG:-main}
     container_name: yolo-train
     restart: unless-stopped
     environment:
