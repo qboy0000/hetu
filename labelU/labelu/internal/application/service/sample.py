@@ -1,13 +1,16 @@
 import json
 import os
+import re
 import uuid
 import asyncio
+from collections import defaultdict
 from datetime import datetime
 from typing import List, Tuple, Union
 
 from pathlib import Path
 from loguru import logger
 from fastapi import status
+from PIL import Image
 from sqlalchemy.orm import Session
 
 from labelu.internal.common.db import begin_transaction
@@ -38,7 +41,7 @@ from labelu.internal.application.command.datasource import ImportS3SamplesComman
 from labelu.internal.application.response.base import UserResp
 from labelu.internal.application.response.base import CommonDataResp
 from labelu.internal.application.response.sample import CreateSampleResponse
-from labelu.internal.application.response.sample import SampleResponse
+from labelu.internal.application.response.sample import AcceptPreAnnotationsResponse, SampleResponse
 from labelu.internal.application.service import train_job as train_job_service
 from labelu.internal.application.service.attachment import build_attachment_response
 from labelu.internal.clients.ws import sampleConnectionManager
@@ -429,6 +432,107 @@ async def patch(
             username=updater.username,
         ) for updater in updated_sample.updaters],
     )
+
+
+def _accepted_result(entries: list[str]) -> dict:
+    """Use the latest nonempty annotation, keeping video tracks separate from the timeline."""
+    result = {}
+    for raw in entries:
+        payload = json.loads(raw)
+        source = payload.get("result") or payload
+        tools = source.get("annotations") or {}
+        if isinstance(tools, list):  # exported result.json
+            tools = {tool["toolName"]: tool for tool in tools}
+        active = {
+            name: tool for name, tool in tools.items()
+            if name.endswith("Tool") and isinstance(tool, dict)
+            and isinstance(tool.get("result"), list) and tool["result"]
+            and all(isinstance(item, dict) and item for item in tool["result"])
+        }
+        tracks = active.pop("videoObjectTool", None)
+        if tracks:
+            result.setdefault("videoObjectTool", tracks)
+        if active and not any(key.endswith("Tool") and key != "videoObjectTool" for key in result):
+            result.update(active)
+        if active or tracks:
+            metadata = payload.get("meta_data") or source
+            for key in ("width", "height", "duration", "rotate"):
+                if key in metadata:
+                    result.setdefault(key, metadata[key])
+    return result
+
+
+def _accept_batch(db, task_id, sample_ids, current_user, editing):
+    accepted = 0
+    considered = 0
+    just_finished = False
+    with begin_transaction(db):
+        task = crud_task.get(db, task_id, lock=True)
+        if not task:
+            raise LabelUException(code=ErrorCode.CODE_50002_TASK_NOT_FOUND, status_code=404)
+        assert_owner(task, current_user)
+        if task.status in (TaskStatus.DRAFT.value, TaskStatus.IMPORTED.value):
+            raise LabelUException(code=ErrorCode.CODE_56002_AUTO_LABEL_NO_LABELS_CONFIGURED, status_code=400)
+        for batch in crud_sample.new_sample_batches(db, task_id, sample_ids):
+            considered += len(batch)
+            names = {sample.file.filename for sample in batch if sample.file and sample.file.filename}
+            aliases = {name: name[9:] for name in names if re.match(r"^[0-9a-fA-F]{8}-.+", name)}
+            entries = defaultdict(list)
+            for name, raw in crud_pre_annotation.by_sample_names(db, task_id, names | set(aliases.values())):
+                entries[name].append(raw)
+            for sample in batch:
+                if not sample.file or sample.file.deleted_at or sample.id in editing or sample.annotated_count:
+                    continue
+                name = sample.file.filename
+                try:
+                    data = json.loads(sample.data or "{}") or {}
+                    draft = data.get("result")
+                    if isinstance(draft, str):
+                        draft = json.loads(draft or "{}")
+                    if draft:
+                        continue
+                    result = _accepted_result(entries.get(name) or entries.get(aliases.get(name), []))
+                except (ValueError, TypeError, AttributeError, KeyError):
+                    continue
+                if not result:
+                    continue
+                if task.media_type == "IMAGE" and sample.file.path and not sample.file.data_source_id and not (
+                    result.get("width") and result.get("height")
+                ):
+                    path = get_storage_backend().get_local_path(sample.file.path)
+                    if path:
+                        try:
+                            with Image.open(path) as image:
+                                result["width"], result["height"] = image.size
+                        except OSError:
+                            pass
+                data["result"] = json.dumps(result, ensure_ascii=False)
+                sample.data = json.dumps(data, ensure_ascii=False)
+                sample.annotated_count = sum(
+                    len(tool["result"]) for key, tool in result.items()
+                    if key.endswith("Tool") and key not in ("textTool", "tagTool")
+                )
+                sample.state = SampleState.DONE.value
+                sample.updated_by = current_user.id
+                if current_user not in sample.updaters:
+                    sample.updaters.append(current_user)
+                accepted += 1
+            db.flush()
+        if accepted:
+            remaining = crud_sample.statics(db, [task_id]).get(f"{task_id}_NEW", 0)
+            just_finished = not remaining and task.status != TaskStatus.FINISHED.value
+            task.status = TaskStatus.INPROGRESS.value if remaining else TaskStatus.FINISHED.value
+    total = considered if sample_ids is None else len(set(sample_ids))
+    return AcceptPreAnnotationsResponse(accepted=accepted, skipped=total - accepted), just_finished
+
+
+async def accept_pre_annotations(db: Session, task_id: int, sample_ids: List[int] | None, current_user: User):
+    connections = sampleConnectionManager.active_connections.get(f"task_{task_id}", {})
+    editing = {conn.data.sample_id for conn in connections.values()}
+    response, finished = await asyncio.to_thread(_accept_batch, db, task_id, sample_ids, current_user, editing)
+    if finished:
+        train_job_service.auto_start_on_finish(db=db, task_id=task_id, current_user=current_user)
+    return response
 
 
 async def reset_to_new(

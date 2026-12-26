@@ -15,7 +15,7 @@ from labelu.internal.dependencies.user import get_current_user
 from labelu.internal.application.service import sample as service
 from labelu.internal.application.service import auto_label as auto_label_service
 from labelu.internal.application.command.auto_label import AutoLabelCommand, BatchAutoLabelCommand
-from labelu.internal.application.command.sample import ExportType
+from labelu.internal.application.command.sample import AcceptPreAnnotationsCommand, ExportType
 from labelu.internal.application.command.sample import PatchSampleCommand
 from labelu.internal.application.command.sample import CreateSampleCommand
 from labelu.internal.application.command.sample import DeleteSampleCommand
@@ -25,7 +25,7 @@ from labelu.internal.application.response.base import OkResp
 from labelu.internal.application.response.base import MetaData
 from labelu.internal.application.response.base import CommonDataResp
 from labelu.internal.application.response.base import OkRespWithMeta
-from labelu.internal.application.response.sample import SampleResponse
+from labelu.internal.application.response.sample import AcceptPreAnnotationsResponse, SampleResponse
 from labelu.internal.application.response.sample import CreateSampleResponse
 from labelu.internal.application.response.auto_label import AutoLabelResponse, AutoLabelJobResponse
 from labelu.internal.application.response.export import ExportJobResponse
@@ -176,6 +176,18 @@ async def update(
 
     # response
     return OkResp[SampleResponse](data=data)
+
+
+@router.post("/{task_id}/accept_pre_annotations", response_model=OkResp[AcceptPreAnnotationsResponse])
+async def accept_pre_annotations(
+    task_id: int,
+    cmd: AcceptPreAnnotationsCommand,
+    authorization: HTTPAuthorizationCredentials = Security(security),
+    db: Session = Depends(db_module.get_db),
+    current_user: User = Depends(get_current_user),
+):
+    data = await service.accept_pre_annotations(db, task_id, cmd.sample_ids, current_user)
+    return OkResp[AcceptPreAnnotationsResponse](data=data)
 
 
 @router.post(

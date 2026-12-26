@@ -98,6 +98,15 @@ def list_by_task_id_and_file_id(db: Session, task_id: int, file_id: int) -> List
         TaskPreAnnotation.file_id == file_id
     ).all()
 
+def by_sample_names(db: Session, task_id: int, names: set[str]):
+    return (
+        db.query(TaskPreAnnotation.sample_name, TaskPreAnnotation.data)
+        .filter_by(task_id=task_id, deleted_at=None)
+        .filter(TaskPreAnnotation.sample_name.in_(names))
+        .order_by(TaskPreAnnotation.id.desc()).all()
+    )
+
+
 def imported_sample_names(db: Session, task_id: int) -> set[str]:
     """AI predictions have no source file and do not reserve names for imports."""
     rows = db.query(TaskPreAnnotation.sample_name).filter(

@@ -16,7 +16,13 @@ import type { TaskLoaderResult } from '@/loaders/task.loader';
 import BlockContainer from '@/layouts/BlockContainer';
 import { downloadFromUrl } from '@/utils';
 import { deletePreAnnotationFile } from '@/api/services/preAnnotations';
-import { deleteSamples, createAutoLabelJob, getAutoLabelJobStatus, resetSampleToNew } from '@/api/services/samples';
+import {
+  acceptPreAnnotations,
+  deleteSamples,
+  createAutoLabelJob,
+  getAutoLabelJobStatus,
+  resetSampleToNew,
+} from '@/api/services/samples';
 import VideoAiButton from '@/components/VideoAiButton';
 import { UserAvatar } from '@/components/UserAvatar';
 import useMe from '@/hooks/useMe';
@@ -97,8 +103,8 @@ const Samples = () => {
     ![TaskStatus.DRAFT, TaskStatus.IMPORTED].includes(taskStatus!) &&
     task?.config &&
     Object.keys(task?.config).length > 0;
-  const [enterRowId, setEnterRowId] = useState<any>(undefined);
   const [selectedSampleIds, setSelectedSampleIds] = useState<any>([]);
+  const [accepting, setAccepting] = useState(false);
   const [trainDrawerOpen, setTrainDrawerOpen] = useState(false);
 
   // Batch auto-label state
@@ -182,6 +188,20 @@ const Samples = () => {
     await resetSampleToNew(taskId, id);
     message.success(t('resetToNewSuccess'));
     revalidator.revalidate();
+  };
+
+  const handleAccept = async (ids: number[] | null) => {
+    setAccepting(true);
+    try {
+      const { data } = await acceptPreAnnotations(taskId, ids);
+      message.info(t('acceptPreResult', { accepted: data.accepted, skipped: data.skipped }));
+      setSelectedSampleIds([]);
+      revalidator.revalidate();
+    } catch (error: any) {
+      message.error(error?.response?.data?.msg || t('acceptPreFailed'));
+    } finally {
+      setAccepting(false);
+    }
   };
 
   const columns: ColumnsType<SampleResponse | PreAnnotationFileResponse> = [
@@ -403,18 +423,14 @@ const Samples = () => {
       },
     },
     {
-      title: '',
+      title: t('actions'),
       dataIndex: 'option',
       key: 'option',
-      width: 220,
+      width: 300,
       align: 'center',
       fixed: 'right',
       render: (x, record) => {
         const sampleNames = _.get(record, 'sample_names');
-
-        if (record.id !== enterRowId) {
-          return '';
-        }
 
         if (sampleNames) {
           return (
@@ -440,6 +456,16 @@ const Samples = () => {
                 <Button type="link">{t('startAnnotate')}</Button>
               </Link>
             )}
+            {isMeTheCreator && isTaskReadyToAnnotate && 'is_pre_annotated' in record &&
+              record.is_pre_annotated && record.state === SampleState.NEW && (
+                <Popconfirm
+                  title={t('acceptPreConfirm')}
+                  description={t('acceptPreHint')}
+                  onConfirm={() => handleAccept([record.id!])}
+                >
+                  <Button type="link" disabled={accepting || isBatchLabeling}>{t('acceptPre')}</Button>
+                </Popconfirm>
+              )}
             {isMeTheCreator && (record as SampleResponse).state === SampleState.DONE && (
               <Popconfirm title={t('resetToNewConfirm')} onConfirm={() => handleResetSampleToNew(record.id!)}>
                 <Button type="link">{t('resetToNew')}</Button>
@@ -458,8 +484,9 @@ const Samples = () => {
     },
   ];
 
-  const rowSelection: TableProps<SampleResponse>['rowSelection'] = {
+  const rowSelection: TableProps<SampleResponse | PreAnnotationFileResponse>['rowSelection'] = {
     columnWidth: 58,
+    getCheckboxProps: (record) => ({ disabled: 'sample_names' in record }),
     selectedRowKeys: selectedSampleIds,
     onChange: (selectedKeys) => {
       setSelectedSampleIds(selectedKeys);
@@ -487,18 +514,6 @@ const Samples = () => {
     nextParams.set('page', `${page}`);
     nextParams.set('size', `${pageSize}`);
     setSearchParams(nextParams);
-  };
-
-  const onMouseEnterRow = (rowId: any) => {
-    setEnterRowId(rowId);
-  };
-  const onRow = (record: any) => {
-    return {
-      onMouseLeave: () => setEnterRowId(undefined),
-      onMouseOver: () => {
-        onMouseEnterRow(record.id);
-      },
-    };
   };
 
   useLayoutEffect(() => {
@@ -619,9 +634,8 @@ const Samples = () => {
             columns={columns}
             dataSource={data}
             pagination={false}
-            rowKey={(record) => record.id!}
+            rowKey={(record) => 'sample_names' in record ? `pre-${record.id}` : record.id!}
             rowSelection={rowSelection}
-            onRow={onRow}
             onChange={handleTableChange}
           />
           <FlexLayout justify="space-between">
@@ -636,6 +650,19 @@ const Samples = () => {
                   {t('batchExport')}
                 </Button>
               </ExportPortal>
+              {isMeTheCreator && isTaskReadyToAnnotate && (
+                <Popconfirm
+                  title={selectedSampleIds.length
+                    ? t('acceptPreSelected', { count: selectedSampleIds.length })
+                    : t('acceptPreAllConfirm')}
+                  description={t('acceptPreHint')}
+                  onConfirm={() => handleAccept(selectedSampleIds.length ? selectedSampleIds : null)}
+                >
+                  <Button type="link" loading={accepting} disabled={isBatchLabeling}>
+                    {selectedSampleIds.length ? t('acceptPreBatch') : t('acceptPreAll')}
+                  </Button>
+                </Popconfirm>
+              )}
               {task?.media_type === MediaType.VIDEO && (
                 <VideoAiButton key={taskId} taskId={taskId} onComplete={revalidator.revalidate} />
               )}

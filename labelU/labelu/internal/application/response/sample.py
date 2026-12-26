@@ -12,6 +12,11 @@ class CreateSampleResponse(BaseModel):
     )
 
 
+class AcceptPreAnnotationsResponse(BaseModel):
+    accepted: int
+    skipped: int
+
+
 class SampleResponse(BaseModel):
     id: Union[int, None] = Field(default=None, description="description: annotation id")
     inner_id: Union[int, None] = Field(default=None, description="description: inner id of a sample in task")

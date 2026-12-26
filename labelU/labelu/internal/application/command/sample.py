@@ -39,6 +39,11 @@ class DeleteSampleCommand(BaseModel):
     )
 
 
+class AcceptPreAnnotationsCommand(BaseModel):
+    # Required: only an explicit null selects the entire task.
+    sample_ids: List[Annotated[int, Field(gt=0)]] | None = Field(..., min_length=1)
+
+
 class PatchSampleCommand(BaseModel):
     data: Union[dict, None] = Field(
         default=None,

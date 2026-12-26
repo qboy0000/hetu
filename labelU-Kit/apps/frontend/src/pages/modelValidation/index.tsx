@@ -56,6 +56,7 @@ const ModelValidation = () => {
       message.warning(t('validationPickImage'));
       return;
     }
+    setResult(null);
     setRunning(true);
     try {
       const response = await validateYoloModel(modelId, file as File, confidence);
@@ -107,6 +108,7 @@ const ModelValidation = () => {
                 <Typography.Text strong>{t('validationSelectModel')}</Typography.Text>
                 <Select
                   style={{ width: 320 }}
+                  disabled={running}
                   value={modelId}
                   onChange={(value) => {
                     setModelId(value);
@@ -145,6 +147,7 @@ const ModelValidation = () => {
               {t('validationSelectModelTip')}
             </Typography.Text>
             <Upload.Dragger
+              disabled={running}
               accept="image/*"
               maxCount={1}
               fileList={fileList}
@@ -189,28 +192,19 @@ const ModelValidation = () => {
           </Space>
         </Card>
 
-        <Card size="small" title={t('validationResult')}>
-          {!result ? (
-            <Empty description={t('validationResultEmpty')} />
-          ) : (
-            <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-              <Space wrap>
-                <Tag color="blue">{result.model}</Tag>
-                <Tag>{result.task === 'segment' ? t('validationTaskSegment') : t('validationTaskDetect')}</Tag>
-                <Typography.Text type="secondary">
-                  {t('validationDetections')}: {detections.length}
-                </Typography.Text>
-                <Typography.Text type="secondary">
-                  {t('validationElapsed')}: {result.elapsed_ms} ms
-                </Typography.Text>
-                <Typography.Text type="secondary">
-                  {result.width} × {result.height}
-                </Typography.Text>
-              </Space>
-
-              {preview && (
-                <div style={{ position: 'relative', display: 'inline-block', maxWidth: '100%', lineHeight: 0 }}>
-                  <img src={preview} alt="validation" style={{ display: 'block', maxWidth: '100%' }} />
+        {preview && (
+          <div
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 16 }}
+          >
+            <Card size="small" title={t('validationOriginalImage')}>
+              <img src={preview} alt={t('validationOriginalImage')} style={{ display: 'block', width: '100%' }} />
+            </Card>
+            <Card size="small" title={t('validationAnnotatedImage')}>
+              {!result ? (
+                <Empty description={running ? t('validationRunning') : t('validationResultEmpty')} />
+              ) : (
+                <div style={{ position: 'relative' }}>
+                  <img src={preview} alt={t('validationAnnotatedImage')} style={{ display: 'block', width: '100%' }} />
                   <svg
                     viewBox={`0 0 ${result.width} ${result.height}`}
                     style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
@@ -248,7 +242,26 @@ const ModelValidation = () => {
                   </svg>
                 </div>
               )}
+            </Card>
+          </div>
+        )}
 
+        {result && (
+          <Card size="small" title={t('validationResult')}>
+            <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+              <Space wrap>
+                <Tag color="blue">{result.model}</Tag>
+                <Tag>{result.task === 'segment' ? t('validationTaskSegment') : t('validationTaskDetect')}</Tag>
+                <Typography.Text type="secondary">
+                  {t('validationDetections')}: {detections.length}
+                </Typography.Text>
+                <Typography.Text type="secondary">
+                  {t('validationElapsed')}: {result.elapsed_ms} ms
+                </Typography.Text>
+                <Typography.Text type="secondary">
+                  {result.width} × {result.height}
+                </Typography.Text>
+              </Space>
               {detections.length ? (
                 <Table<ModelDetection>
                   rowKey={(_, index) => String(index)}
@@ -261,8 +274,8 @@ const ModelValidation = () => {
                 <Empty description={t('validationNoDetections')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
               )}
             </Space>
-          )}
-        </Card>
+          </Card>
+        )}
       </FlexLayout.Content>
     </Wrapper>
   );

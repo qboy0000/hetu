@@ -91,6 +91,13 @@ export async function updateSampleAnnotationResult(
   );
 }
 
+export async function acceptPreAnnotations(
+  taskId: number,
+  sampleIds: number[] | null,
+): Promise<{ data: { accepted: number; skipped: number } }> {
+  return request.post(`/v1/tasks/${taskId}/accept_pre_annotations`, { sample_ids: sampleIds }, { timeout: 300000 });
+}
+
 export async function autoLabelSample(
   taskId: number,
   sampleId: number,

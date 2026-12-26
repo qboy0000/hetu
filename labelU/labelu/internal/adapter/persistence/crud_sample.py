@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Union
 
 
 from sqlalchemy import and_, case, func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from fastapi.encoders import jsonable_encoder
 
 from labelu.internal.domain.models.attachment import TaskAttachment
@@ -189,6 +189,19 @@ def list_new_samples(db: Session, task_id: int) -> List[TaskSample]:
         )
         .all()
     )
+
+
+def new_sample_batches(db: Session, task_id: int, sample_ids: List[int] | None):
+    query = db.query(TaskSample).filter_by(task_id=task_id, state=SampleState.NEW.value, deleted_at=None)
+    ids = sorted(set(sample_ids)) if sample_ids is not None else [
+        row.id for row in query.with_entities(TaskSample.id)
+    ]
+    for start in range(0, len(ids), 100):
+        yield (
+            query.filter(TaskSample.id.in_(ids[start:start + 100]))
+            .options(selectinload(TaskSample.file), selectinload(TaskSample.updaters))
+            .order_by(TaskSample.id).with_for_update().all()
+        )
 
 
 def update(db: Session, db_obj: TaskSample, obj_in: Dict[str, Any]) -> TaskSample:
