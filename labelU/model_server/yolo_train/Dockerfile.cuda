@@ -1,11 +1,15 @@
 # Share SAM3's V100-compatible CUDA PyTorch layers and YOLO's offline weights.
 ARG TAG=main
-FROM docker.cnb.cool/qboy0/hetu/yolo-train:${TAG} AS weights
-FROM docker.cnb.cool/qboy0/hetu/sam3:${TAG}
+ARG WEIGHTS_IMAGE=docker.cnb.cool/qboy0/hetu/yolo-train:${TAG}
+ARG CUDA_IMAGE=docker.cnb.cool/qboy0/hetu/sam3:${TAG}
+FROM ${WEIGHTS_IMAGE} AS weights
+FROM ${CUDA_IMAGE}
 
 # The base already provides torch, torchvision and headless OpenCV.
 RUN pip install --no-cache-dir python-multipart requests nvidia-ml-py ultralytics-thop ultralytics-platform \
     && pip install --no-cache-dir --no-deps ultralytics==8.4.251
+RUN pip install --no-cache-dir lap==0.5.14 onnx==1.19.1 onnxruntime-gpu==1.22.0 \
+    ml-dtypes==0.5.3 scipy==1.15.3 polars==1.31.0 matplotlib==3.10.3 contourpy==1.3.2
 
 ENV YOLO_TRAIN_WEIGHTS_DIR=/opt/yolo-weights \
     YOLO_TRAIN_DATA_DIR=/data \
@@ -13,6 +17,7 @@ ENV YOLO_TRAIN_WEIGHTS_DIR=/opt/yolo-weights \
     PYTHONUNBUFFERED=1
 COPY --from=weights /opt/yolo-weights /opt/yolo-weights
 WORKDIR /app
-COPY server.py /app/server.py
+COPY server.py video_tracking.py /app/
+RUN python -c "import server, video_tracking, torch, onnxruntime; assert torch.version.cuda and 'CUDAExecutionProvider' in onnxruntime.get_available_providers()"
 EXPOSE 8080
 CMD ["python", "server.py", "--host", "0.0.0.0", "--port", "8080"]
